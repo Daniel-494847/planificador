@@ -1,25 +1,25 @@
-export default async function run(page, ui) {
-  const result = await page.evaluate(() => {
-    // Execute all scripts manually
-    document.querySelectorAll('script').forEach(s => { try { (0, eval)(s.textContent); } catch (e) { } });
-    // Now simulate full generation
-    try {
-    document.getElementById('trimestre').value = '1';
-      cargarContenidos();
-      const cbs = document.querySelectorAll('#areas-checkboxes input[type="checkbox"]:not([id^=all-])');
-      cbs[0].checked = true;   // 1er contenido Comunicación
-      cbs[12].checked = true;  // otro contenido
-      generarPDC(false);
-      const html = document.getElementById('contenido-pdc').innerHTML;
-      const idx = html.indexOf('{contenido}');
-      return {
-        ok: true,
-        len: html.length,
-        leakCtx: idx === -1 ? 'sin leak' : html.substring(Math.max(0, idx - 150), idx + 50)
-      };
-    } catch (e) {
-      return { ok: false, error: e.message, stack: (e.stack || '').split('\n').slice(0, 4).join(' | ') };
-    }
-  });
-  return result;
+/**
+ * Comprobación rápida opcional para un arnés externo de Playwright.
+ * La batería completa está en tests/e2e.cjs (`npm test`).
+ */
+export default async function run(page) {
+  await page.selectOption('#trimestre', '1');
+  await page.waitForSelector('#areas-checkboxes input[type="checkbox"]:not([id^="all-"])');
+  await page.locator('#areas-checkboxes input[type="checkbox"]:not([id^="all-"])').first().check();
+  await page.evaluate(() => generarPDC(false));
+  await page.waitForSelector('#contenido-pdc table');
+
+  const html = await page.locator('#contenido-pdc').innerHTML();
+  const indice = html.indexOf('{contenido}');
+  const problemas = [];
+  if (html.includes('undefined')) problemas.push('Se detectó undefined');
+  if (html.includes('[object Object]')) problemas.push('Se detectó [object Object]');
+  if (indice !== -1) problemas.push('Quedó un marcador {contenido}');
+
+  return {
+    ok: problemas.length === 0,
+    len: html.length,
+    problemas,
+    leakCtx: indice === -1 ? 'sin leak' : html.substring(Math.max(0, indice - 150), indice + 50)
+  };
 }

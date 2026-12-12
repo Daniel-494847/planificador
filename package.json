@@ -1,0 +1,13 @@
+{
+  "name": "generador-pdc",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Generador de Planes de Desarrollo Curricular (PDC) para educación primaria. Funciona en el navegador, sin servidor de IA y sin conexión.",
+  "scripts": {
+    "test": "node tests/e2e.cjs",
+    "serve": "python servidor.py 5000"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
