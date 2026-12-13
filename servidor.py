@@ -55,7 +55,7 @@ def main() -> None:
         with Servidor(("", PUERTO), ManejadorPDC) as httpd:
             print("=" * 56)
             print(f"  Generador de PDC en http://localhost:{PUERTO}/")
-            print("  Cierra esta ventana o ejecuta DETENER.bat para parar.")
+            print("  Cierra esta ventana o pulsa Ctrl+C para parar.")
             print("=" * 56)
             httpd.serve_forever()
     except KeyboardInterrupt:

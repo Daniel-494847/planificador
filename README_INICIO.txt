@@ -14,9 +14,9 @@ QUÉ HACE
 - Guarda el avance en el navegador y permite exportar/importar un respaldo.
 
 CÓMO INICIAR (RECOMENDADO)
-1. Haz doble clic en INICIAR.bat.
+1. Ejecuta: python servidor.py
 2. Se abrirá el navegador en http://localhost:5000/
-3. Cuando termines, ejecuta DETENER.bat o cierra la ventana del servidor.
+3. Cuando termines, cierra la ventana del servidor o pulsa Ctrl+C.
 
 Requisitos: Python 3 instalado y agregado al PATH. La aplicación en sí no
 necesita Flask, PyTorch ni ninguna librería de Python: Python solo sirve los
@@ -67,7 +67,6 @@ ESTRUCTURA
 - manifest.webmanifest    Instalación como aplicación
 - backend/                API opcional (NO necesaria para usar la app)
 - tests/                  Pruebas automáticas
-- INICIAR.bat / DETENER.bat
 
 PRUEBAS (OPCIONAL, PARA DESARROLLO)
 1. Instala Node.js 20 o superior.

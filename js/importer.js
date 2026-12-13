@@ -220,6 +220,75 @@ function extraerTemasDeTexto(texto) {
     return temas;
 }
 
+function parsearCsvLine(linea, delimitador) {
+    // Parser de CSV simple: respeta comillas dobles y los escapes ("").
+    const celdas = [];
+    let actual = '';
+    let enComillas = false;
+    let i = 0;
+    while (i < linea.length) {
+        const ch = linea[i];
+        if (ch === '"') {
+            if (enComillas && linea[i + 1] === '"') {
+                actual += '"';
+                i += 2;
+            } else {
+                enComillas = !enComillas;
+                i += 1;
+            }
+        } else if (ch === delimitador && !enComillas) {
+            celdas.push(actual);
+            actual = '';
+            i += 1;
+        } else {
+            actual += ch;
+            i += 1;
+        }
+    }
+    celdas.push(actual);
+    return celdas.map(celda => celda.trim());
+}
+
+function detectarSeparadorCsv(texto) {
+    const lineas = String(texto || '').split(/\r?\n/).filter(l => l.trim());
+    if (!lineas.length) return ',';
+    const linea = lineas[0];
+    if (linea.includes('\t')) return '\t';
+    if (linea.includes(';')) return ';';
+    if (linea.includes(',')) return ',';
+    return ',';
+}
+
+const CLAVES_CABECERA_CSV = /^(tema|areas?|áreas?|area|descripcion|descripción|semana|fecha|tipo|nombre|contenido|numero|nombre del plan|nombre del documento|periodo)$/i;
+
+function esFilaCabeceraCsv(celdas) {
+    if (!celdas.length) return false;
+    return celdas.every(celda => CLAVES_CABECERA_CSV.test(celda.trim()));
+}
+
+// Convierte el CSV en texto plano de plan: una línea por fila de datos y
+// solo la primera celda como tema (los demás campos son metadatos).
+function convertirCsvATexto(texto) {
+    const lineas = String(texto || '').replace(/\r/g, '').split('\n');
+    const separador = detectarSeparadorCsv(texto);
+    const salida = [];
+    let primera = true;
+
+    for (const linea of lineas) {
+        if (!linea.trim()) continue;
+        const celdas = parsearCsvLine(linea, separador);
+        if (primera && esFilaCabeceraCsv(celdas)) {
+            primera = false;
+            continue;
+        }
+        primera = false;
+        const celdasConTexto = celdas.filter(celda => celda.trim());
+        if (!celdasConTexto.length) continue;
+        salida.push(celdasConTexto[0]);
+    }
+    return salida.join('\n');
+}
+
 function prepararTemasImportados(temas) {
     return temas.map(texto => {
         const resultado = clasificarTexto(texto);
@@ -237,8 +306,11 @@ async function leerArchivoPlan(archivo) {
     const buffer = await archivo.arrayBuffer();
     if (nombre.endsWith('.docx')) return await extraerTextoDocx(buffer);
     if (nombre.endsWith('.pdf')) return await extraerTextoPdf(buffer);
-    if (nombre.endsWith('.txt') || nombre.endsWith('.md') || nombre.endsWith('.csv')) {
+    if (nombre.endsWith('.txt') || nombre.endsWith('.md')) {
         return new TextDecoder('utf-8').decode(buffer);
+    }
+    if (nombre.endsWith('.csv')) {
+        return convertirCsvATexto(new TextDecoder('utf-8').decode(buffer));
     }
     if (nombre.endsWith('.doc')) {
         throw new Error('El formato .doc antiguo no se puede leer con precisión. Abre el archivo en Word y guárdalo como .docx.');

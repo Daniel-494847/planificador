@@ -13,7 +13,7 @@
             };
             return {
                 distrito: valor('distrito', 'Bermejo'),
-                unidad: valor('unidadEducativa', 'Oscar Alfaro'),
+                unidad: valor('unidadEducativa', 'Oscar Alfalo'),
                 curso: valor('curso', 'Quinto B'),
                 docente: valor('docente', 'Lic. Daniel Llanos Pallares'),
                 gestion: valor('gestion', '2026'),
@@ -679,7 +679,7 @@
                 cbTodos.addEventListener('change', () => toggleAll(areaId, cbTodos.checked));
                 const lblTodos = document.createElement('label');
                 lblTodos.htmlFor = cbTodos.id;
-                lblTodos.innerHTML = '<strong>Seleccionar todos</strong>';
+                lblTodos.textContent = cbTodos.checked ? 'Desmarcar todos' : 'Seleccionar todo';
                 selectAll.appendChild(cbTodos);
                 selectAll.appendChild(lblTodos);
                 box.appendChild(selectAll);
@@ -722,6 +722,8 @@
                 const marcados = cbs.filter(cb => cb.checked).length;
                 todos.checked = cbs.length > 0 && marcados === cbs.length;
                 todos.indeterminate = marcados > 0 && marcados < cbs.length;
+                const lbl = box.querySelector('label[for="' + todos.id + '"]');
+                if (lbl) lbl.textContent = todos.checked ? 'Desmarcar todos' : 'Seleccionar todo';
             });
         }
 
@@ -931,7 +933,7 @@
             return seleccionados;
         }
 
-        function generarPDC(usarIA) {
+        function generarPDC() {
             const trim = document.getElementById('trimestre').value;
             const adapt = document.getElementById('adaptacion').value;
             const mes = document.getElementById('mes').value;
@@ -956,15 +958,10 @@
             const contenidoDiv = document.getElementById('contenido-pdc');
             resultadoDiv.style.display = 'block';
 
-            if (usarIA) {
-                contenidoDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Generando una variante del PDC...<br><small>Construyendo tablas por área, momentos metodológicos e indicadores específicos...</small></div>';
-                setTimeout(() => construirPDC(trim, adapt, mes, fechaIni, fechaFin, numeroPDC, seleccionados, true, datosDoc), 500);
-            } else {
-                construirPDC(trim, adapt, mes, fechaIni, fechaFin, numeroPDC, seleccionados, false, datosDoc);
-            }
+            construirPDC(trim, adapt, mes, fechaIni, fechaFin, numeroPDC, seleccionados, datosDoc);
         }
 
-        function construirPDC(trim, adapt, mes, fechaIni, fechaFin, numeroPDC, seleccionados, conIA, datosDoc) {
+        function construirPDC(trim, adapt, mes, fechaIni, fechaFin, numeroPDC, seleccionados, datosDoc) {
             const dataTrim = patData[trim];
             const datos = datosDoc || obtenerDatosDocumento();
             const areasSeleccionadas = Object.keys(seleccionados);

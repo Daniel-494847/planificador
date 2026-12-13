@@ -5,8 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Generador de PDC - Plan de Desarrollo Curricular</title>
     <meta name="description" content="Generador de Planes de Desarrollo Curricular (PDC) para educación primaria. Edita áreas, contenidos, momentos metodológicos e indicadores. Funciona sin conexión.">
+    <link rel="icon" type="image/png" sizes="16x16" href="icono-16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="icono-32.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icono-192.png">
     <link rel="apple-touch-icon" sizes="192x192" href="icono-192.png">
+    <link rel="shortcut icon" href="icono-32.png">
     <meta property="og:title" content="Generador de PDC - Plan de Desarrollo Curricular">
     <meta property="og:description" content="Genera y edita Planes de Desarrollo Curricular con áreas, contenidos, momentos metodológicos e indicadores. Exporta a Word y PDF.">
     <meta property="og:type" content="website">
@@ -27,7 +30,7 @@
     <div class="header">
         <div class="logo-pdc">PDC</div>
         <h1>Generador de Plan de Desarrollo Curricular</h1>
-        <p><span id="header-unidad">Unidad Educativa Oscar Alfaro</span> · <span id="header-nivel">Primaria Comunitaria Vocacional</span> · <span id="header-curso">Quinto B</span> · <span id="header-gestion">Gestión 2026</span> · <span id="header-distrito">Bermejo</span></p>
+        <p><span id="header-unidad">Unidad Educativa Oscar Alfalo</span> · <span id="header-nivel">Primaria Comunitaria Vocacional</span> · <span id="header-curso">Quinto B</span> · <span id="header-gestion">Gestión 2026</span> · <span id="header-distrito">Bermejo</span></p>
     </div>
 
     <div class="container">
@@ -94,7 +97,7 @@
             <div class="form-row">
                 <div class="form-group">
                     <label for="unidadEducativa">Unidad educativa</label>
-                    <input type="text" id="unidadEducativa" value="Oscar Alfaro" placeholder="Ej: Oscar Alfaro">
+                    <input type="text" id="unidadEducativa" value="Oscar Alfalo" placeholder="Ej: Oscar Alfalo">
                 </div>
                 <div class="form-group">
                     <label for="distrito">Distrito educativo</label>
@@ -130,8 +133,7 @@
             </div>
 
             <div class="actions">
-                <button class="btn btn-primary" onclick="generarPDC(false)">Generar PDC</button>
-                <button class="btn btn-variant" onclick="generarPDC(true)">Generar variante</button>
+                <button class="btn btn-primary" onclick="generarPDC()">Generar PDC</button>
                 <button class="btn btn-secondary" onclick="limpiarFormulario()">Limpiar</button>
                 <span id="estado-guardado" class="estado-guardado" aria-live="polite"></span>
             </div>

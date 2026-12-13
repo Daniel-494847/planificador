@@ -6,7 +6,7 @@ export default async function run(page) {
   await page.selectOption('#trimestre', '1');
   await page.waitForSelector('#areas-checkboxes input[type="checkbox"]:not([id^="all-"])');
   await page.locator('#areas-checkboxes input[type="checkbox"]:not([id^="all-"])').first().check();
-  await page.evaluate(() => generarPDC(false));
+  await page.evaluate(() => generarPDC());
   await page.waitForSelector('#contenido-pdc table');
 
   const html = await page.locator('#contenido-pdc').innerHTML();
