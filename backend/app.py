@@ -39,8 +39,10 @@ ORIGINES_CORS = [
     for origen in (
         os.environ.get(
             "PDC_CORS_ORIGINS",
+            "http://localhost:4200,http://127.0.0.1:4200,"
             "http://localhost:5000,http://127.0.0.1:5000,"
-            "http://localhost:5001,http://127.0.0.1:5001",
+            "http://localhost:5001,http://127.0.0.1:5001,"
+            "https://daniel-494847.github.io",
         )
     ).split(",")
     if origen.strip()
@@ -619,4 +621,5 @@ if __name__ == "__main__":
     print("  URL: http://127.0.0.1:5001/")
     print("  La app principal funciona sin este servidor.")
     print("=" * 56)
-    app.run(host="127.0.0.1", port=5001, debug=False)
+    port = int(os.environ.get("PORT", "5001"))
+    app.run(host="0.0.0.0", port=port, debug=False)
