@@ -22,6 +22,9 @@ export class FirebaseService {
   /** true cuando Firebase quedó inicializado correctamente. */
   readonly listo = signal(false);
 
+  /** Colección activa o null. */
+  coleccionActiva = signal<string | null>(null);
+
   private async obtenerAuth(): Promise<Auth> {
     if (this.auth) return this.auth;
 
