@@ -124,16 +124,16 @@ export class AuthService {
     } finally {
       void this.firebase.salir();
       this.usuario.set(null);
-      localStorage.setItem(CLAVE_INVITADO, '1');
-      this.invitado.set(true);
+      this.invitado.set(false);
+      localStorage.removeItem(CLAVE_INVITADO);
     }
   }
 
-  /** Continuar sin cuenta (todo se guarda solo en este navegador). */
+  /** Modo invitado deshabilitado: se requiere inicio de sesión. */
   continuarSinCuenta(): void {
     this.usuario.set(null);
-    this.invitado.set(true);
-    localStorage.setItem(CLAVE_INVITADO, '1');
+    this.invitado.set(false);
+    localStorage.removeItem(CLAVE_INVITADO);
     this.lista.set(true);
   }
 

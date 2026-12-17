@@ -48,11 +48,6 @@ export class LoginComponent {
     }
   }
 
-  continuarSinCuenta(): void {
-    this.auth.continuarSinCuenta();
-    void this.router.navigateByUrl('/');
-  }
-
   /** Inicio de sesión con Google vía Firebase (autoregistro automático). */
   async iniciarConGoogle(): Promise<void> {
     this.cargandoGoogle.set(true);

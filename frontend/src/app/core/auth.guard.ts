@@ -10,7 +10,7 @@ export const authGuard: CanActivateFn = async () => {
   if (!auth.lista()) {
     await auth.sesion();
   }
-  if (auth.autenticado() || auth.esInvitado()) {
+  if (auth.autenticado()) {
     return true;
   }
   return router.createUrlTree(['/login']);
