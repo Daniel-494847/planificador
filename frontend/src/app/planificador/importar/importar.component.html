@@ -1,0 +1,117 @@
+<section class="card mb-4">
+  <div class="card-body">
+    <h2 class="card-title h5 text-primary mb-1">Importar plan anual</h2>
+    <p class="text-muted small">
+      Sube un archivo .docx, .pdf, .txt, .md o .csv con los temas del plan anual. El archivo se
+      lee en tu equipo y se clasifica por área (máximo 12 MB).
+    </p>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <label class="btn btn-outline-primary mb-0">
+        @if (importando()) {
+          <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+          Leyendo…
+        } @else {
+          Seleccionar archivo
+        }
+        <input
+          type="file"
+          accept=".docx,.pdf,.txt,.md,.csv"
+          hidden
+          [disabled]="importando()"
+          (change)="analizar($event)"
+        />
+      </label>
+
+      @if (temas().length) {
+<button type="button" class="btn btn-outline-danger" (click)="cancelar()">
+          Cancelar
+        </button>
+      }
+    </div>
+
+    @if (mensaje(); as aviso) {
+      <div
+        class="alert mt-3 py-2 small mb-0"
+        [class.alert-info]="aviso.tipo === 'info'"
+        [class.alert-success]="aviso.tipo === 'ok'"
+        [class.alert-danger]="aviso.tipo === 'error'"
+        role="alert"
+      >
+        {{ aviso.texto }}
+      </div>
+    }
+
+    @if (temas().length) {
+      <div class="table-responsive mt-3">
+        <table class="table table-sm align-middle import-table mb-0">
+          <thead>
+            <tr>
+              <th class="col-incluir">Incluir</th>
+              @if (conTrimestre) {
+                <th class="col-trimestre">Trimestre</th>
+              }
+              <th>Tema detectado</th>
+              <th class="col-area">Área</th>
+              <th class="col-confianza">Confianza</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (tema of temas(); track $index; let indice = $index) {
+              <tr>
+                <td>
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    [checked]="tema.incluir"
+                    [attr.aria-label]="'Incluir tema ' + (indice + 1)"
+                    (change)="alternarIncluir(indice, $any($event.target).checked)"
+                  />
+                </td>
+                @if (conTrimestre) {
+                  <td>
+                    <select
+                      class="form-select form-select-sm"
+                      [value]="tema.trimestre"
+                      [attr.aria-label]="'Trimestre del tema ' + (indice + 1)"
+                      (change)="cambiarTrimestre(indice, $any($event.target).value)"
+                    >
+                      <option value="1">Trimestre 1</option>
+                      <option value="2">Trimestre 2</option>
+                      <option value="3">Trimestre 3</option>
+                    </select>
+                  </td>
+                }
+                <td class="small">{{ tema.texto }}</td>
+                <td>
+                  <select
+                    class="form-select form-select-sm"
+                    [value]="tema.area"
+                    (change)="cambiarArea(indice, $any($event.target).value)"
+                  >
+                    <option value="Sin clasificar">— Sin clasificar —</option>
+                    @for (area of areas; track area) {
+                      <option [value]="area">{{ area }}</option>
+                    }
+                  </select>
+                </td>
+                <td>
+                  <span class="badge-conf" [ngClass]="'conf-' + nivel(tema.confianza).clase">
+                    {{ nivel(tema.confianza).etiqueta }} ({{ porcentaje(tema.confianza) }}%)
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+        <span class="small text-muted">{{ resumenTexto }}</span>
+        <button type="button" class="btn btn-success" (click)="aplicar()">
+          Agregar temas al proyecto
+        </button>
+      </div>
+    }
+  </div>
+</section>

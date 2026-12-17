@@ -1,0 +1,141 @@
+.campo {
+  margin-bottom: 1rem;
+}
+
+.campo label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.form-control {
+  width: 100%;
+  border-radius: 10px;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid #d5dbe0;
+}
+
+.form-control:focus {
+  border-color: #1a5276;
+  box-shadow: 0 0 0 0.2rem rgba(26, 82, 118, 0.15);
+}
+
+.form-control.is-invalid {
+  border-color: #c0392b;
+}
+
+.invalid-feedback {
+  display: none;
+  margin-top: 0.35rem;
+  color: #c0392b;
+  font-size: 0.875rem;
+}
+
+.form-control.is-invalid + .invalid-feedback {
+  display: block;
+}
+
+.alert {
+  margin-bottom: 1rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  background: #fcebea;
+  color: #922b21;
+  font-size: 0.875rem;
+}
+
+.btn {
+  width: 100%;
+  border: 0;
+  cursor: pointer;
+}
+
+.btn-primary {
+  padding: 0.65rem;
+  background: #1a5276;
+  border-radius: 10px;
+  color: #fff;
+  font-weight: 600;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background: #154360;
+}
+
+.btn:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.btn-link {
+  margin-top: 0.5rem;
+  padding: 0.45rem;
+  background: transparent;
+  color: #667085;
+  font-size: 0.875rem;
+}
+
+.separador {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1rem 0;
+  color: #98a2b3;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+}
+
+.separador::before,
+.separador::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e4e7ec;
+}
+
+.btn-google {
+  margin-bottom: 0.5rem;
+  padding: 0.65rem;
+  border: 1px solid #d5dbe0;
+  border-radius: 10px;
+  background: #fff;
+  color: #25313c;
+  font-weight: 600;
+  text-align: center;
+}
+
+.btn-google:hover,
+.btn-google:focus {
+  background: #f4f6f8;
+  color: #1a5276;
+}
+
+.spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.35rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: middle;
+  animation: girar 0.7s linear infinite;
+}
+
+.pie-form {
+  margin: 1rem 0 0;
+  color: #667085;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.pie-form a {
+  color: #1a5276;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@keyframes girar {
+  to { transform: rotate(360deg); }
+}

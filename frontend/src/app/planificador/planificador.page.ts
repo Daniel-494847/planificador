@@ -1,0 +1,340 @@
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthService } from '../core/auth.service';
+import { mensajeError } from '../core/auth.interceptor';
+import { AvisoService } from '../shared/aviso.service';
+import { patData } from './data/pat.data';
+import { ExportService } from './services/export.service';
+import { StorageService } from './services/storage.service';
+import { normalizarTexto, revisarTextoLocal } from './services/classifier';
+import { nombreGestion, nombreUnidadLargo } from './services/util';
+import { generarPdc } from './services/pdc-generator';
+import { ImportarComponent } from './importar/importar.component';
+import type { TemaManual } from '../core/models';
+
+@Component({
+  selector: 'app-planificador',
+  imports: [ReactiveFormsModule, RouterLink, ImportarComponent],
+  templateUrl: './planificador.page.html',
+  styleUrl: './planificador.page.css',
+})
+export class PlanificadorPage implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  protected readonly storage = inject(StorageService);
+  private readonly exportar = inject(ExportService);
+  private readonly avisos = inject(AvisoService);
+  protected readonly auth = inject(AuthService);
+
+  protected readonly cargando = signal(true);
+  protected readonly trimestre = signal('1');
+  protected readonly seleccionados = signal<Record<string, string[]>>({});
+  protected readonly resultado = signal('');
+  protected readonly problemasSintaxis = signal<string[]>([]);
+  protected readonly textoRevision = signal('');
+  protected readonly problemasRevision = signal(revisarTextoLocal(''));
+  /** Texto escrito en el input de temas personalizados, por área. */
+  protected readonly nuevosTemas = signal<Record<string, string>>({});
+
+  protected readonly formulario = this.fb.nonNullable.group({
+    trimestre: ['1', Validators.required],
+    adaptacion: ['sin_adaptaciones'],
+    mes: ['Mayo'],
+    fechaIni: ['11 de mayo del 2026'],
+    fechaFin: ['29 de mayo del 2026'],
+    numeroPDC: ['4'],
+    unidadEducativa: ['Oscar Alfalo'],
+    distrito: ['Bermejo'],
+    gestion: ['2026'],
+    docente: ['Lic. Daniel Llanos Pallares'],
+    curso: ['Quinto B'],
+    proyectoSP: [
+      'Prevención de la violencia física, psicológica y emocional de los estudiantes para garantizar una vida saludable al interior de la comunidad educativa',
+    ],
+  });
+
+  protected readonly areas = computed(() =>
+    Object.entries(patData[this.trimestre()]?.areas ?? {})
+  );
+
+  /** Datos del formulario en formato plano, para el encabezado. */
+  private readonly datosForm = signal(this.formulario.getRawValue());
+
+  /** Encabezado con los datos del documento (unidad, curso, gestión, distrito). */
+  protected readonly encabezado = computed(() => {
+    const datos = this.datosForm();
+    return {
+      unidad: nombreUnidadLargo(datos['unidadEducativa'] || ''),
+      nivel: 'Primaria Comunitaria Vocacional',
+      curso: datos['curso'] || '',
+      gestion: nombreGestion(datos['gestion'] || ''),
+      distrito: datos['distrito'] || '',
+    };
+  });
+
+  /** Resumen de contenidos del PAT y temas personalizados marcados. */
+  protected readonly resumenContenidos = computed(() => {
+    const marcados = Object.values(this.seleccionados()).reduce(
+      (total, lista) => total + lista.length,
+      0
+    );
+    const manuales = Object.values(
+      this.storage.estado().manual[this.trimestre()] ?? {}
+    ).reduce((total, lista) => total + (Array.isArray(lista) ? lista.length : 0), 0);
+    return `${marcados} contenido(s) del PAT y ${manuales} tema(s) personalizado(s).`;
+  });
+
+  ngOnInit(): void {
+    void this.cargarEstado();
+
+    this.formulario.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        const datos = this.formulario.getRawValue();
+        this.datosForm.set(datos);
+        this.storage.capturarDatos(datos);
+        this.storage.guardarDiferido();
+
+        const trim = datos.trimestre;
+        if (trim && trim !== this.trimestre()) {
+          this.trimestre.set(trim);
+          this.seleccionados.set(this.storage.obtenerSeleccion(trim));
+        }
+      });
+  }
+
+  protected estaSeleccionado(area: string, contenido: string): boolean {
+    return this.seleccionados()[area]?.includes(contenido) ?? false;
+  }
+
+  protected alternarContenido(area: string, contenido: string): void {
+    const mapa = { ...this.seleccionados() };
+    const lista = mapa[area] ?? [];
+    mapa[area] = lista.includes(contenido)
+      ? lista.filter((valor) => valor !== contenido)
+      : [...lista, contenido];
+    this.seleccionados.set(mapa);
+    this.storage.guardarSeleccion(this.trimestre(), mapa);
+  }
+
+  protected todosSeleccionados(area: string, contenidos: string[]): boolean {
+    const lista = this.seleccionados()[area] ?? [];
+    return contenidos.length > 0 && contenidos.every((contenido) => lista.includes(contenido));
+  }
+
+  protected alternarTodos(area: string, contenidos: string[], marcados: boolean): void {
+    const mapa = { ...this.seleccionados() };
+    if (marcados) {
+      const unidos = new Set([...(mapa[area] ?? []), ...contenidos]);
+      mapa[area] = [...unidos];
+    } else {
+      mapa[area] = [];
+    }
+    this.seleccionados.set(mapa);
+    this.storage.guardarSeleccion(this.trimestre(), mapa);
+  }
+
+  protected imprimir(): void {
+    window.print();
+  }
+
+  protected generarPDC(): void {
+    const trim = this.trimestre();
+    const seleccion = this.obtenerSeleccionados();
+    if (!Object.keys(seleccion).length) {
+      this.avisos.error('Selecciona al menos un contenido o agrega un tema personalizado.');
+      return;
+    }
+
+    const datos = this.formulario.getRawValue();
+    this.storage.capturarDatos(datos);
+    void this.storage.guardar();
+
+    const resultado = generarPdc({
+      trimestre: trim,
+      adaptacion: datos.adaptacion,
+      mes: datos.mes,
+      fechaIni: datos.fechaIni,
+      fechaFin: datos.fechaFin,
+      numeroPDC: datos.numeroPDC || '4',
+      datos: {
+        distrito: datos.distrito,
+        unidad: datos.unidadEducativa,
+        curso: datos.curso,
+        docente: datos.docente,
+        gestion: datos.gestion,
+        proyecto: datos.proyectoSP,
+      },
+      seleccionados: seleccion,
+      manual: this.storage.estado().manual,
+    });
+
+    this.resultado.set(resultado.html);
+    this.problemasSintaxis.set(resultado.problemas);
+    this.avisos.ok('PDC generado correctamente.');
+  }
+
+  /** Une los contenidos marcados con los temas personalizados del trimestre. */
+  private obtenerSeleccionados(): Record<string, string[]> {
+    const mapa: Record<string, string[]> = {};
+    for (const [area, contenidos] of Object.entries(this.seleccionados())) {
+      if (contenidos.length) mapa[area] = [...contenidos];
+    }
+
+    const manual = this.storage.estado().manual[this.trimestre()] ?? {};
+    for (const [area, temas] of Object.entries(manual)) {
+      const lista = new Set(mapa[area] ?? []);
+      for (const tema of temas) {
+        if (normalizarTexto(tema.texto)) lista.add(tema.texto);
+      }
+      if (lista.size) mapa[area] = [...lista];
+    }
+    return mapa;
+  }
+
+  /** Temas personalizados del área en el trimestre actual. */
+  protected temasDe(area: string): TemaManual[] {
+    return this.storage.manualDe(this.trimestre(), area);
+  }
+
+  protected actualizarNuevoTema(area: string, valor: string): void {
+    this.nuevosTemas.set({ ...this.nuevosTemas(), [area]: valor });
+  }
+
+  protected agregarTemaManual(area: string): void {
+    const texto = (this.nuevosTemas()[area] ?? '').trim();
+    if (texto.length < 4) {
+      this.avisos.error('Escribe un tema de al menos 4 caracteres.');
+      return;
+    }
+    const agregado = this.storage.agregarTemaManual(this.trimestre(), area, texto);
+    this.actualizarNuevoTema(area, '');
+    if (!agregado) {
+      this.avisos.error('Ese tema ya está en ' + area + '.');
+      return;
+    }
+    this.seleccionados.set({ ...this.seleccionados() });
+    this.avisos.ok('Tema personalizado agregado.');
+  }
+
+  protected cambiarSemanaTema(area: string, id: string, valor: string): void {
+    const semana = Number(valor) || 0;
+    this.storage.actualizarTemaManual(this.trimestre(), area, id, { semana });
+    this.seleccionados.set({ ...this.seleccionados() });
+  }
+
+  protected eliminarTemaManual(area: string, id: string): void {
+    this.storage.eliminarTemaManual(this.trimestre(), area, id);
+    this.seleccionados.set({ ...this.seleccionados() });
+  }
+
+  protected descargar(): void {
+    const datos = this.formulario.getRawValue();
+    this.exportar.descargarDocx(this.resultado(), {
+      numero: datos.numeroPDC,
+      mes: datos.mes,
+      gestion: datos.gestion,
+      curso: datos.curso,
+      unidad: datos.unidadEducativa,
+    });
+  }
+
+  protected limpiar(): void {
+    this.formulario.reset({
+      trimestre: '1',
+      adaptacion: 'sin_adaptaciones',
+      mes: 'Mayo',
+      fechaIni: '',
+      fechaFin: '',
+      numeroPDC: '4',
+      unidadEducativa: '',
+      distrito: '',
+      gestion: '2026',
+      docente: '',
+      curso: '',
+      proyectoSP: '',
+    });
+    this.trimestre.set('1');
+    this.seleccionados.set({});
+    this.resultado.set('');
+    this.storage.capturarDatos(this.formulario.getRawValue());
+    this.storage.guardarDiferido();
+  }
+
+  protected revisarRedaccion(): void {
+    this.problemasRevision.set(revisarTextoLocal(this.textoRevision()));
+  }
+
+  protected exportarProyecto(): void {
+    this.storage.exportarProyecto();
+  }
+
+  protected async importarProyecto(evento: Event): Promise<void> {
+    const archivo = (evento.target as HTMLInputElement).files?.[0];
+    if (!archivo) return;
+
+    try {
+      await this.storage.importarRespaldo(archivo);
+      await this.cargarEstado();
+      this.avisos.ok('Respaldo importado correctamente.');
+    } catch (error) {
+      this.avisos.error(mensajeError(error));
+    } finally {
+      (evento.target as HTMLInputElement).value = '';
+    }
+  }
+
+  protected async cerrarSesion(): Promise<void> {
+    try {
+      await this.auth.cerrarSesion();
+      await this.router.navigateByUrl('/login');
+    } catch (error) {
+      this.avisos.error(mensajeError(error));
+    }
+  }
+
+  /** Datos del documento que enriquecen las preguntas libres al asistente IA. */
+  protected contextoIa(): string {
+    const datos = this.formulario.getRawValue();
+    const partes: string[] = [];
+    if (datos.unidadEducativa) partes.push('Unidad educativa: ' + datos.unidadEducativa);
+    if (datos.distrito) partes.push('Distrito educativo: ' + datos.distrito);
+    if (datos.gestion) partes.push('Gestión: ' + datos.gestion);
+    if (datos.curso) partes.push('Curso: ' + datos.curso);
+    if (datos.proyectoSP) partes.push('Proyecto socio-productivo: ' + datos.proyectoSP);
+    return partes.join(' · ');
+  }
+
+  protected async cargarEstado(): Promise<void> {
+    const estado = await this.storage.cargar();
+    const datos = estado.datos;
+    this.formulario.patchValue({
+      trimestre: datos['trimestre'] || '1',
+      adaptacion: datos['adaptacion'] || 'sin_adaptaciones',
+      mes: datos['mes'] || 'Mayo',
+      fechaIni: datos['fechaIni'] || '',
+      fechaFin: datos['fechaFin'] || '',
+      numeroPDC: datos['numeroPDC'] || '4',
+      unidadEducativa: datos['unidadEducativa'] || '',
+      distrito: datos['distrito'] || '',
+      gestion: datos['gestion'] || '2026',
+      docente: datos['docente'] || '',
+      curso: datos['curso'] || '',
+      proyectoSP: datos['proyectoSP'] || '',
+    });
+    const trim = this.formulario.controls.trimestre.value || '1';
+    this.trimestre.set(trim);
+    this.seleccionados.set(this.storage.obtenerSeleccion(trim));
+    this.cargando.set(false);
+  }
+}

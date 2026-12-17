@@ -5,23 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Generador de PDC - Plan de Desarrollo Curricular</title>
     <meta name="description" content="Generador de Planes de Desarrollo Curricular (PDC) para educación primaria. Edita áreas, contenidos, momentos metodológicos e indicadores. Funciona sin conexión.">
-    <link rel="icon" type="image/png" sizes="16x16" href="icono-16.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="icono-32.png">
-    <link rel="icon" type="image/png" sizes="192x192" href="icono-192.png">
-    <link rel="apple-touch-icon" sizes="192x192" href="icono-192.png">
-    <link rel="shortcut icon" href="icono-32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="frontend/public/icons/icono-16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="frontend/public/icons/icono-32.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="frontend/public/icons/icono-192.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="frontend/public/icons/icono-192.png">
+    <link rel="shortcut icon" href="frontend/public/icons/icono-32.png">
     <meta property="og:title" content="Generador de PDC - Plan de Desarrollo Curricular">
     <meta property="og:description" content="Genera y edita Planes de Desarrollo Curricular con áreas, contenidos, momentos metodológicos e indicadores. Exporta a Word y PDF.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://daniel-494847.github.io/planificador/">
-    <meta property="og:image" content="https://daniel-494847.github.io/planificador/icono.jpeg">
+    <meta property="og:image" content="https://daniel-494847.github.io/planificador/frontend/public/icons/icono.jpeg">
     <meta property="og:image:type" content="image/jpeg">
     <meta property="og:image:width" content="1024">
     <meta property="og:image:height" content="1024">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Generador de PDC - Plan de Desarrollo Curricular">
     <meta name="twitter:description" content="Crea planes de desarrollo curricular, agrega tus propios temas y exporta a Word o PDF.">
-    <meta name="twitter:image" content="https://daniel-494847.github.io/planificador/icono.jpeg">
+    <meta name="twitter:image" content="https://daniel-494847.github.io/planificador/frontend/public/icons/icono.jpeg">
     <link rel="stylesheet" href="css/styles.css">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#1a5276">
@@ -139,19 +139,24 @@
             </div>
 
             <!-- Revisión de ortografía y sintaxis durante el diseño del PDC -->
-            <div style="margin-top:1.5rem; padding:1rem; background:var(--light); border-radius:8px; border-left:4px solid var(--accent);">
-                <h4 style="margin:0 0 0.5rem 0; color:var(--dark);">✍️ Revisar ortografía y sintaxis (sin internet)</h4>
-                <p style="font-size:0.85rem; color:#555; margin-bottom:0.5rem;">Pega aquí cualquier texto del PDC (objetivo, actividad, indicador). La revisión es local y no envía tus datos a ningún servidor.</p>
-                <textarea id="texto-revision-pdc" rows="3" placeholder="Escribe o pega aquí el texto del PDC para revisar ortografía y gramática..." style="width:100%; margin-bottom:0.5rem; font-family:inherit;"></textarea>
-                <button onclick="revisarRedaccionPDC()" class="btn" style="background:var(--accent); color:white; border:none; padding:0.6rem 1.2rem; border-radius:6px; cursor:pointer;">🔍 Revisar texto</button>
-                <div id="resultado-revision-pdc" style="margin-top:0.5rem; font-size:0.9rem;"></div>
-            </div>
+            
         </div>
 
         <!-- ===================== IMPORTAR PLAN ANUAL ===================== -->
         <div class="card import-card no-print">
             <h2>Importar plan anual</h2>
             <p class="import-ayuda" id="import-ayuda">Sube el plan anual del docente en <strong>.docx</strong>, <strong>.pdf</strong>, <strong>.txt</strong> o <strong>.csv</strong>. El sistema extrae los temas, los clasifica por área y te muestra una revisión antes de agregarlos. Todo se procesa en tu equipo.</p>
+
+            <div class="import-plantilla">
+                <p class="import-ayuda"><strong>¿No tienes el plan anual?</strong> Descarga la
+                    <a href="plantilla-temas.csv" download>plantilla de temas por trimestre (.csv)</a>,
+                    completa los <strong>datos del documento</strong> (unidad educativa, distrito educativo, gestión,
+                    maestro(a), año de escolaridad / curso y paralelo) y agrega una fila por tema con su
+                    <strong>Trimestre</strong>, <strong>Área</strong>, <strong>Curso</strong>, <strong>Paralelo</strong>,
+                    <strong>Tema</strong> y <strong>Semana</strong> (1 a 4). Al subirla, el sistema aplica los datos del
+                    documento y reparte cada tema en el trimestre indicado. Las filas que empiezan con
+                    <strong>EJEMPLO</strong> se omiten.</p>
+            </div>
 
             <div class="form-row">
                 <div class="form-group">
@@ -171,6 +176,7 @@
                 <div id="import-table-wrap" class="import-table-wrap"></div>
                 <div class="import-acciones">
                     <span id="import-resumen" class="import-resumen" aria-live="polite"></span>
+                    <button type="button" class="btn btn-secondary" id="sugerirAreasIA" onclick="sugerirAreasConIA()">✨ Sugerir áreas con IA</button>
                     <button type="button" class="btn btn-success" onclick="aplicarImportacion()">Agregar temas seleccionados</button>
                     <button type="button" class="btn btn-secondary" onclick="cancelarImportacion()">Cancelar</button>
                 </div>
@@ -188,6 +194,76 @@
             </details>
         </div>
 
+        <!-- ===================== ASISTENTE IA (OPCIONAL) ===================== -->
+        <div class="card ia-card no-print">
+            <h2>Asistente IA <span class="ia-tag">opcional</span></h2>
+            <p class="import-ayuda">Conecta cualquier IA que elijas: OpenAI (ChatGPT), DeepSeek, Groq, Mistral, Google Gemini, Anthropic (Claude) o un modelo local (Ollama, LM Studio). <strong>El sistema funciona en línea y sin conexión:</strong> si no hay internet o no configuraste la IA, siguen funcionando las herramientas locales (clasificador de áreas y revisor ortográfico sin internet).</p>
+
+            <details class="ia-config" id="ia-config">
+                <summary>Configuración de la IA</summary>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="iaProveedor">Cómo usar la IA</label>
+                        <select id="iaProveedor" onchange="cambiarProveedorIA()"></select>
+                    </div>
+                    <div class="form-group" id="ia-modelo-group">
+                        <label for="iaModelo">Modelo</label>
+                        <input type="text" id="iaModelo" list="iaModelos" placeholder="Ej: gpt-4o-mini" autocomplete="off">
+                        <datalist id="iaModelos"></datalist>
+                    </div>
+                </div>
+                <p id="ia-cuenta-nota" class="ia-nota" hidden>Se usa <strong>Gemini con la cuenta de Google de la sesión activa</strong>:
+                    el servidor hace la petición con su propia clave, así que no necesitas configurar nada ni copiar claves.</p>
+                <div id="ia-avanzado" hidden>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="iaUrlBase">URL base</label>
+                            <input type="text" id="iaUrlBase" placeholder="https://api.openai.com/v1" autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label for="iaClave">Clave API</label>
+                            <input type="password" id="iaClave" placeholder="Se guarda solo en este navegador" autocomplete="new-password">
+                        </div>
+                    </div>
+                    <p class="ia-nota">La clave se guarda en este navegador y las peticiones van directas al proveedor que elijas (no pasa por ningún servidor propio). Por seguridad, la clave no se incluye en el respaldo .json.</p>
+                </div>
+                <div class="ia-opciones">
+                    <label class="ia-check"><input type="checkbox" id="iaActivo" onchange="alternarIA()"> Usar IA cuando esté disponible</label>
+                    <button type="button" class="btn btn-secondary" id="iaProbar" onclick="probarConexionIA()">Probar conexión</button>
+                </div>
+            </details>
+
+            <div id="ia-red" class="ia-red" aria-live="polite"></div>
+            <div id="ia-estado" class="ia-estado" aria-live="polite"></div>
+
+            <div class="ia-asistente">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="iaAccion">Acción</label>
+                        <select id="iaAccion">
+                            <option value="pregunta">Preguntar al asistente</option>
+                            <option value="mejorar">Mejorar redacción del texto</option>
+                            <option value="objetivo">Redactar objetivo de aprendizaje</option>
+                            <option value="indicadores">Proponer indicadores (ser, saber, hacer)</option>
+                            <option value="temas">Sugerir temas complementarios</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="iaArea">Área</label>
+                        <select id="iaArea"></select>
+                    </div>
+                </div>
+                <label for="iaTextoEntrada">Texto de entrada</label>
+                <textarea id="iaTextoEntrada" rows="4" placeholder="Pega aquí el texto a mejorar o escribe los temas del área..."></textarea>
+                <div class="ia-acciones">
+                    <button type="button" class="btn btn-primary" id="iaConsultar" onclick="consultarAsistenteIA()">✨ Consultar IA</button>
+                    <button type="button" class="btn btn-secondary" id="iaCopiar" onclick="copiarResultadoIA()" style="display:none;">Copiar resultado</button>
+                </div>
+                <label for="iaResultado" id="iaResultado-label" style="display:none;">Resultado</label>
+                <textarea id="iaResultado" rows="6" readonly placeholder="El resultado de la IA aparecerá aquí." style="display:none;"></textarea>
+            </div>
+        </div>
+
         <div id="resultado">
             <div class="card">
                 <div class="actions no-print" style="margin-bottom: 1rem;">
@@ -201,7 +277,10 @@
     </div>
 
     <script src="js/data.js"></script>
+    <script src="js/conectores.js"></script>
     <script src="js/classifier.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/admin.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/export.js"></script>
     <script src="js/importer.js"></script>

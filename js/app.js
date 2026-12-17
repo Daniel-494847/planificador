@@ -1216,9 +1216,11 @@ const problemasSintaxis = validarSintaxisPDC(html);
         revisarRedaccionPDC();
     }
 
-    function inicializarAplicacion() {
-        inicializarPersistencia();
+    async function inicializarAplicacion() {
+        if (window.PDC_AUTH) await window.PDC_AUTH.inicializar();
+        await inicializarPersistencia();
         actualizarEncabezado();
+        if (typeof inicializarPanelIA === 'function') inicializarPanelIA();
 
         for (const id of ['unidadEducativa', 'distrito', 'gestion', 'curso']) {
             const el = document.getElementById(id);

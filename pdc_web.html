@@ -1,0 +1,141 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generador de PDC - Formulario</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;background:#f4f7fb;color:#1f2d3d;margin:0}
+    .wrap{max-width:1100px;margin:0 auto;padding:20px}
+    h1{margin:0 0 6px;color:#1a5276}.sub{color:#566;margin:0 0 18px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+    .card{background:#fff;border:1px solid #d9e3ea;border-radius:10px;padding:16px;margin-bottom:14px}
+    label{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
+    input,select,textarea{width:100%;padding:9px;border:1px solid #bccad6;border-radius:6px;box-sizing:border-box;font:inherit}
+    textarea{min-height:90px;resize:vertical}
+    .full{grid-column:1/-1}
+    .btn{background:#1a5276;color:#fff;border:none;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:700;margin-right:8px}
+    .btn.sec{background:#e8eef3;color:#1a5276}
+    .muted{font-size:12px;color:#666}
+    table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+    th,td{border:1px solid #b9c7d3;padding:8px;vertical-align:top} th{background:#eef3f7}
+    #salida{white-space:pre-wrap;background:#fbfcfd;border:1px solid #d9e3ea;border-radius:8px;padding:12px;min-height:120px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Generador de PDC</h1>
+  <p class="sub">Llena los datos, sube tus contenidos y genera el prompt/PDC en formato de tabla.</p>
+
+  <div class="card">
+    <h2 style="margin:0 0 10px;font-size:18px;color:#1a5276">1. Datos referenciales</h2>
+    <div class="grid">
+      <div><label>Distrito educativo</label><input id="distrito" value="Bermejo"></div>
+      <div><label>Unidad educativa</label><input id="unidad" value="Unidad Educativa"></div>
+      <div><label>Nivel</label><input id="nivel" value="Primaria Comunitaria Vocacional"></div>
+      <div><label>Año de escolaridad / Curso</label><input id="curso" value="Quinto B"></div>
+      <div><label>Maestro(a)</label><input id="docente" value=""></div>
+      <div><label>Gestión</label><input id="gestion" value="2026"></div>
+      <div><label>Trimestre</label><select id="trimestre"><option>Primero</option><option>Segundo</option><option selected>Tercero</option></select></div>
+      <div><label>Tipo de adaptación</label><select id="adaptacion"><option>Sin adaptaciones</option><option>Adaptación de Acceso</option><option>Adaptación No Significativa</option><option>Adaptación Significativa</option></select></div>
+      <div><label>Número de PDC</label><input id="numero" value="1"></div>
+      <div><label>Mes</label><input id="mes" value="Mayo"></div>
+      <div><label>Del (fecha inicio)</label><input id="fechaIni" value=""></div>
+      <div><label>Al (fecha fin)</label><input id="fechaFin" value=""></div>
+      <div class="full"><label>Proyecto Socio-Productivo (PSP)</label><textarea id="psp"></textarea></div>
+      <div class="full"><label>Áreas (separadas por coma)</label><input id="areas" value="Comunicación y Lenguajes, Matemática, Ciencias Sociales, Ciencias Naturales"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin:0 0 10px;font-size:18px;color:#1a5276">2. Contenidos (subir o pegar)</h2>
+    <p class="muted" style="margin-top:0">Sube un archivo <b>.txt</b> o <b>.csv</b> con los contenidos (un tema por línea o formato Trimestre;Área;Curso;Paralelo;Tema;Semana). También puedes pegarlos abajo.</p>
+    <div class="row" style="margin-bottom:10px">
+      <input type="file" id="archivo" accept=".txt,.csv,.md" style="max-width:420px">
+      <button class="btn sec" type="button" onclick="cargarArchivo()">Cargar archivo</button>
+    </div>
+    <label>Contenidos / plan (pegar aquí)</label>
+    <textarea id="contenidos" style="min-height:180px" placeholder="Ejemplo:
+Comunicación y Lenguajes: El debate, La entrevista
+Matemática: Fracciones, Perímetros
+Ciencias Naturales: El cuerpo humano"></textarea>
+  </div>
+
+  <div class="card">
+    <h2 style="margin:0 0 10px;font-size:18px;color:#1a5276">3. Generar</h2>
+    <div class="row">
+      <button class="btn" type="button" onclick="generarPrompt()">Generar prompt para IA</button>
+      <button class="btn sec" type="button" onclick="copiar()">Copiar</button>
+      <button class="btn sec" type="button" onclick="descargar()">Descargar .txt</button>
+    </div>
+    <p class="muted">Copia este prompt y pégalo en cualquier IA (ChatGPT, Gemini, etc.) junto con el SKILL.md para obtener el PDC en tabla.</p>
+    <div id="salida"></div>
+  </div>
+</div>
+
+<script>
+function val(id){ return document.getElementById(id).value.trim(); }
+function cargarArchivo(){
+  const f = document.getElementById('archivo').files[0];
+  if(!f){ alert('Selecciona un archivo .txt o .csv'); return; }
+  const r = new FileReader();
+  r.onload = e => { document.getElementById('contenidos').value = String(e.target.result||''); };
+  r.readAsText(f, 'UTF-8');
+}
+function generarPrompt(){
+  const p = Genera un PLAN DE DESARROLLO CURRICULAR (PDC) respetando EXACTAMENTE el formato de tabla indicado en la skill.
+
+DATOS REFERENCIALES:
+- Distrito educativo: 
+- Unidad educativa: 
+- Nivel: 
+- Año de escolaridad / Curso: 
+- Maestro(a): 
+- Gestión: 
+- Trimestre: 
+- Tipo de adaptación: 
+- Número de PDC: 
+- Mes: 
+- Tiempo: Del  Al 
+
+PROYECTO SOCIO-PRODUCTIVO (PSP):
+
+
+ÁREAS A INCLUIR:
+
+
+CONTENIDOS / PLAN (organizar por área y distribuir en 4 semanas; si el archivo trae semana, respetarla):
+
+
+REQUISITOS DE FORMATO:
+- Título: PLAN DE DESARROLLO CURRICULAR Nº 
+- Tabla de DATOS REFERENCIALES (4 columnas lógicas, con colspan donde corresponde).
+- Sección "2. DESARROLLO" con Objetivo holístico de nivel.
+- Por cada área: tabla de 6 columnas (Objetivo de aprendizaje | Contenidos | Momentos del proceso de aprendizaje | Recursos | Periodos | Criterios de evaluación).
+- 4 filas por área (SEMANA 1 a 4). Objetivo y Criterios con rowspan=4.
+- Momentos por semana: Práctica, Teoría, Producción, Valoración.
+- Criterios en SER/SABER/HACER.
+- Si hay adaptación distinta de "Sin adaptaciones", incluir tabla de ADAPTACIONES CURRICULARES (4 columnas).
+- Pie con PSP y datos de unidad/distrito/gestión.
+- Sin marcadores sin reemplazar, sin "undefined".;
+  document.getElementById('salida').textContent = p;
+}
+async function copiar(){
+  const t = document.getElementById('salida').textContent;
+  if(!t){ alert('Primero genera el prompt.'); return; }
+  try{ await navigator.clipboard.writeText(t); alert('Prompt copiado.'); }
+  catch(e){ alert('No se pudo copiar automáticamente. Copia manualmente.'); }
+}
+function descargar(){
+  const t = document.getElementById('salida').textContent || '';
+  if(!t){ alert('Primero genera el prompt.'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([t], {type:'text/plain;charset=utf-8'}));
+  a.download = 'prompt-pdc.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+</script>
+</body>
+</html>

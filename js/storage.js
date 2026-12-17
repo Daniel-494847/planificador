@@ -2,20 +2,26 @@
 // Guarda el formulario, los temas manuales y las selecciones en localStorage.
 // También permite exportar/importar un respaldo completo en JSON.
 
-const ESTADO_KEY = 'pdc_estado_v2';
+const ESTADO_KEY_BASE = 'pdc_estado_v2';
 const ESTADO_VERSION = 2;
 
 let estado = {
     version: ESTADO_VERSION,
     datos: {},
     manual: {},        // { "1": { "Matemática": [{ id, texto, semana }] } }
-    seleccionados: {}  // { "1": { "Matemática": ["tema pat", ...] } }
+    seleccionados: {}, // { "1": { "Matemática": ["tema pat", ...] } }
+    ia: null           // { activo, proveedor, urlBase, modelo, clave } (opcional)
 };
 
 let _guardadoPendiente = null;
 
+function claveEstado() {
+    const usuario = window.PDC_USER_ID || 'guest';
+    return `${ESTADO_KEY_BASE}_${usuario}`;
+}
+
 function estadoVacio() {
-    return { version: ESTADO_VERSION, datos: {}, manual: {}, seleccionados: {} };
+    return { version: ESTADO_VERSION, datos: {}, manual: {}, seleccionados: {}, ia: null };
 }
 
 function clavePeligrosa(clave) {
@@ -95,29 +101,58 @@ function sanearEstado(guardado) {
         version: ESTADO_VERSION,
         datos: sanearDatos(guardado.datos),
         manual: sanearManual(guardado.manual),
-        seleccionados: sanearSeleccionados(guardado.seleccionados)
+        seleccionados: sanearSeleccionados(guardado.seleccionados),
+        ia: typeof sanearIA === 'function' ? sanearIA(guardado.ia) : null
     };
 }
 
-function cargarEstado() {
+async function cargarEstado() {
+    const clave = claveEstado();
     try {
-        const crudo = localStorage.getItem(ESTADO_KEY);
-        if (!crudo) return estado;
-        const guardado = JSON.parse(crudo);
-        if (!guardado || typeof guardado !== 'object') return estado;
-        estado = sanearEstado(guardado);
+        let crudo = localStorage.getItem(clave);
+        if (!crudo && window.PDC_USER_ID !== 'guest') {
+            const legado = localStorage.getItem(ESTADO_KEY_BASE);
+            if (legado) {
+                localStorage.setItem(clave, legado);
+                crudo = legado;
+            }
+        }
+        if (crudo) {
+            const guardado = JSON.parse(crudo);
+            if (guardado && typeof guardado === 'object') estado = sanearEstado(guardado);
+        }
     } catch (error) {
         console.warn('No se pudo cargar el estado guardado:', error);
+    }
+
+    if (window.PDC_USUARIO_ACTUAL && window.PDC_AUTH) {
+        try {
+            const datos = await window.PDC_AUTH.solicitud('/api/estado');
+            if (datos.estado) estado = sanearEstado(datos.estado);
+        } catch (error) {
+            console.warn('No se pudo cargar el estado desde la cuenta:', error);
+        }
     }
     return estado;
 }
 
-function guardarEstado() {
+async function guardarEstado() {
     try {
-        localStorage.setItem(ESTADO_KEY, JSON.stringify(estado));
+        localStorage.setItem(claveEstado(), JSON.stringify(estado));
         marcarGuardado();
     } catch (error) {
         console.warn('No se pudo guardar el estado:', error);
+    }
+
+    if (window.PDC_USUARIO_ACTUAL && window.PDC_AUTH) {
+        try {
+            await window.PDC_AUTH.solicitud('/api/estado', {
+                method: 'PUT',
+                body: JSON.stringify({ estado })
+            });
+        } catch (error) {
+            console.warn('No se pudo guardar el estado en la cuenta:', error);
+        }
     }
 }
 
@@ -186,8 +221,8 @@ function guardarTemasManuales(trim, area, lista) {
     guardarEstado();
 }
 
-function inicializarPersistencia() {
-    cargarEstado();
+async function inicializarPersistencia() {
+    await cargarEstado();
     aplicarDatosFormulario();
 
     const form = document.querySelector('.form-card');
@@ -206,17 +241,22 @@ function inicializarPersistencia() {
 
     window.addEventListener('beforeunload', () => {
         capturarDatosFormulario();
-        try { localStorage.setItem(ESTADO_KEY, JSON.stringify(estado)); } catch (_) { /* sin espacio */ }
+        try { localStorage.setItem(claveEstado(), JSON.stringify(estado)); } catch (_) { /* sin espacio */ }
     });
 }
 
 function exportarProyecto() {
     capturarDatosFormulario();
+    // La clave de la IA no se copia al respaldo por seguridad.
+    const estadoExportar = {
+        ...estado,
+        ia: estado.ia ? { ...estado.ia, clave: '' } : estado.ia
+    };
     const respaldo = {
         aplicacion: 'Generador de PDC',
         version: ESTADO_VERSION,
         exportado: new Date().toISOString(),
-        estado
+        estado: estadoExportar
     };
     const blob = new Blob([JSON.stringify(respaldo, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -228,7 +268,7 @@ function exportarProyecto() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    mostrarAviso('Respaldo exportado correctamente.', 'ok');
+    mostrarAviso('Respaldo exportado correctamente (sin la clave de IA, por seguridad).', 'ok');
 }
 
 async function importarRespaldo(input) {
@@ -241,7 +281,7 @@ async function importarRespaldo(input) {
         if (!nuevo || typeof nuevo !== 'object') throw new Error('El archivo no tiene un formato válido.');
 
         estado = sanearEstado(nuevo);
-        guardarEstado();
+        await guardarEstado();
         aplicarDatosFormulario();
 
         const trim = document.getElementById('trimestre').value;

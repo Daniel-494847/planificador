@@ -1,0 +1,307 @@
+@if (cargando()) {
+  <main class="pagina-carga" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <span>Cargando planificador…</span>
+  </main>
+} @else {
+  <header class="cabecera">
+    <div class="d-flex align-items-center gap-3">
+      <span class="logo-pdc">PDC</span>
+      <div>
+        <h1 class="h3 mb-1">Generador de Plan de Desarrollo Curricular</h1>
+        <p class="mb-0 opacity-75">
+          Unidad educativa: <strong>{{ encabezado().unidad }}</strong> ·
+          {{ encabezado().curso }} · {{ encabezado().gestion }} ·
+          {{ encabezado().distrito }}
+        </p>
+      </div>
+    </div>
+    <div class="sesion">
+      @if (auth.usuario(); as usuario) {
+        <span>Sesión: <strong>{{ usuario.nombre }}</strong></span>
+        <span class="badge text-bg-light">{{ auth.esAdmin() ? 'Administrador' : 'Docente' }}</span>
+        @if (auth.esAdmin()) {
+          <a routerLink="/admin" class="btn btn-outline-light btn-sm">Administración</a>
+        }
+      } @else if (auth.esInvitado()) {
+        <span class="badge text-bg-light">Modo invitado</span>
+      }
+      <button type="button" class="btn btn-outline-light btn-sm" (click)="cerrarSesion()">
+        Cerrar sesión
+      </button>
+    </div>
+  </header>
+
+  <main class="container-fluid px-3 px-md-5 py-4">
+    <noscript>
+      <div class="alert alert-info">
+        Esta aplicación necesita JavaScript activado para funcionar.
+      </div>
+    </noscript>
+
+    <!-- ============ 1. CONFIGURACIÓN ============ -->
+    <section class="card mb-4">
+      <div class="card-body">
+        <h2 class="card-title h5 text-primary">1. Configuración del PDC</h2>
+
+        <form [formGroup]="formulario" class="row g-3 mt-1">
+          <div class="col-md-4">
+            <label class="form-label" for="f-trimestre">Trimestre</label>
+            <select id="f-trimestre" class="form-select" formControlName="trimestre">
+              <option value="1">Primer Trimestre</option>
+              <option value="2">Segundo Trimestre</option>
+              <option value="3">Tercer Trimestre</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="f-adaptacion">Tipo de adaptación curricular</label>
+            <select id="f-adaptacion" class="form-select" formControlName="adaptacion">
+              <option value="sin_adaptaciones">Sin adaptaciones</option>
+              <option value="significativa">Adaptación Significativa</option>
+              <option value="no_significativa">Adaptación No Significativa</option>
+              <option value="acceso">Adaptación de Acceso</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="f-mes">Mes del PDC</label>
+            <select id="f-mes" class="form-select" formControlName="mes">
+              <option>Mayo</option>
+              <option>Febrero</option>
+              <option>Marzo</option>
+              <option>Abril</option>
+              <option>Junio</option>
+              <option>Julio</option>
+              <option>Agosto</option>
+              <option>Septiembre</option>
+              <option>Octubre</option>
+              <option>Noviembre</option>
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label" for="f-fechaIni">Del (fecha inicio)</label>
+            <input id="f-fechaIni" type="text" class="form-control" formControlName="fechaIni" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="f-fechaFin">Al (fecha fin)</label>
+            <input id="f-fechaFin" type="text" class="form-control" formControlName="fechaFin" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="f-numeroPDC">Número de PDC</label>
+            <input
+              id="f-numeroPDC"
+              type="text"
+              class="form-control"
+              formControlName="numeroPDC"
+            />
+          </div>
+
+          <div class="col-12">
+            <h3 class="h6 text-primary mt-2 mb-0">Datos del documento</h3>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label" for="f-unidad">Unidad educativa</label>
+            <input
+              id="f-unidad"
+              type="text"
+              class="form-control"
+              formControlName="unidadEducativa"
+            />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="f-distrito">Distrito educativo</label>
+            <input id="f-distrito" type="text" class="form-control" formControlName="distrito" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="f-gestion">Gestión</label>
+            <input id="f-gestion" type="text" class="form-control" formControlName="gestion" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="f-docente">Maestro(a)</label>
+            <input id="f-docente" type="text" class="form-control" formControlName="docente" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="f-curso">Año de escolaridad / Curso</label>
+            <input id="f-curso" type="text" class="form-control" formControlName="curso" />
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="f-proyecto">Proyecto Socio-Productivo</label>
+            <textarea
+              id="f-proyecto"
+              rows="2"
+              class="form-control"
+              formControlName="proyectoSP"
+            ></textarea>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ 2. CONTENIDOS ============ -->
+    <section class="card mb-4">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h2 class="card-title h5 text-primary mb-1">2. Seleccione los contenidos por área</h2>
+            <p class="text-muted small mb-0">
+              Marque los contenidos que desea incluir. Se generará una tabla completa por cada
+              área seleccionada, con 4 semanas, momentos metodológicos e indicadores.
+            </p>
+          </div>
+          <span class="badge text-bg-primary">{{ resumenContenidos() }}</span>
+        </div>
+
+        <div class="row g-3 mt-1">
+          @for (area of areas(); track area[0]) {
+            <div class="col-md-6 col-xl-4">
+              <div class="border rounded p-3 h-100 bg-light">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <h3 class="h6 mb-0">{{ area[0] }}</h3>
+                  <div class="form-check m-0">
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      [id]="'todos-' + area[0]"
+                      [checked]="todosSeleccionados(area[0], area[1])"
+                      (change)="alternarTodos(area[0], area[1], $any($event.target).checked)"
+                    />
+                    <label class="form-check-label small" [for]="'todos-' + area[0]">
+                      Seleccionar todo
+                    </label>
+                  </div>
+                </div>
+                <div class="d-flex flex-column gap-1">
+                  @for (contenido of area[1]; track contenido) {
+                    <div class="form-check">
+                      <input
+                        class="form-check-input"
+                        type="checkbox"
+                        [id]="area[0] + '-' + contenido"
+                        [checked]="estaSeleccionado(area[0], contenido)"
+                        (change)="alternarContenido(area[0], contenido)"
+                      />
+                      <label class="form-check-label small" [for]="area[0] + '-' + contenido">
+                        {{ contenido }}
+                      </label>
+                    </div>
+                  }
+                </div>
+
+                <!-- Temas personalizados del área -->
+                <div class="border-top pt-2 mt-3">
+                  <div class="form-label small fw-semibold mb-1">Temas personalizados</div>
+                  <div class="input-group input-group-sm">
+                    <input
+                      class="form-control"
+                      type="text"
+                      placeholder="Ej: Fracciones en situaciones cotidianas"
+                      [value]="nuevosTemas()[area[0]] ?? ''"
+                      (input)="actualizarNuevoTema(area[0], $any($event.target).value)"
+                      (keyup.enter)="agregarTemaManual(area[0])"
+                    />
+                    <button
+                      type="button"
+                      class="btn btn-outline-primary"
+                      (click)="agregarTemaManual(area[0])"
+                    >
+                      Agregar
+                    </button>
+                  </div>
+                  @for (tema of temasDe(area[0]); track tema.id) {
+                    <div class="d-flex align-items-center gap-1 mt-1">
+                      <span class="flex-grow-1 small text-truncate" [title]="tema.texto">
+                        {{ tema.texto }}
+                      </span>
+                      <select
+                        class="form-select form-select-sm w-auto"
+                        [value]="tema.semana"
+                        (change)="cambiarSemanaTema(area[0], tema.id, $any($event.target).value)"
+                        title="Semana del contenido"
+                      >
+                        <option value="0">Semana auto</option>
+                        <option value="1">Semana 1</option>
+                        <option value="2">Semana 2</option>
+                        <option value="3">Semana 3</option>
+                        <option value="4">Semana 4</option>
+                      </select>
+                      <button
+                        type="button"
+                        class="btn btn-outline-danger btn-sm"
+                        (click)="eliminarTemaManual(area[0], tema.id)"
+                        title="Quitar tema"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+
+    @if (!auth.autenticado() || auth.esAdmin()) {
+    <!-- ============ IMPORTAR PLAN ANUAL ============ -->
+    <app-importar
+      [trimestre]="trimestre()"
+      (actualizado)="cargarEstado()"
+    />
+    }
+
+    <!-- ============ ACCIONES ============ -->
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+      <button type="button" class="btn btn-primary px-4" (click)="generarPDC()">
+        Generar PDC
+      </button>
+      <button type="button" class="btn btn-secondary" (click)="limpiar()">Limpiar</button>
+      @if (!auth.autenticado() || auth.esAdmin()) {
+      <button type="button" class="btn btn-outline-secondary" (click)="exportarProyecto()">
+        Exportar respaldo (.json)
+      </button>
+      <label class="btn btn-outline-secondary mb-0">
+        Importar respaldo
+        <input type="file" accept=".json" hidden (change)="importarProyecto($event)" />
+      </label>
+      }
+      @if (storage.ultimoGuardado()) {
+        <span class="badge text-bg-success">{{ storage.ultimoGuardado() }}</span>
+      }
+    </div>
+
+    <!-- ============ RESULTADO ============ -->
+    @if (resultado()) {
+      <section class="card mb-4 resultado">
+        <div class="card-body">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="card-title h5 text-primary mb-0">PDC generado</h2>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-success" (click)="imprimir()">
+                Imprimir / Guardar PDF
+              </button>
+              <button type="button" class="btn btn-word" (click)="descargar()">
+                Descargar Word (.docx)
+              </button>
+              <button type="button" class="btn btn-outline-secondary" (click)="resultado.set('')">
+                Cerrar
+              </button>
+            </div>
+          </div>
+          @if (problemasSintaxis().length) {
+            <div class="alert alert-warning py-2 small">
+              <strong>Revisa la sintaxis del PDC:</strong>
+              <ul class="mb-0 ps-3">
+                @for (problema of problemasSintaxis(); track problema) {
+                  <li>{{ problema }}</li>
+                }
+              </ul>
+            </div>
+          }
+          <div [innerHTML]="resultado()"></div>
+        </div>
+      </section>
+    }
+</main>
+}

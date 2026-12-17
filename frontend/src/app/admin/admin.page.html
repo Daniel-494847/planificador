@@ -1,0 +1,92 @@
+<div class="admin-wrap">
+  <div class="card admin-card">
+    <div class="admin-header">
+      <div>
+        <p class="eyebrow">Administración</p>
+        <h1>Usuarios y accesos</h1>
+        <p class="muted">Crea docentes, asigna contraseñas y habilita o deshabilita cuentas.</p>
+      </div>
+      <div class="admin-header-actions">
+        <a routerLink="/" class="btn btn-secondary">Volver al planificador</a>
+      </div>
+    </div>
+
+    <div class="admin-grid">
+      <section class="panel">
+        <h2>Crear usuario</h2>
+        <label>Nombre
+          <input [(ngModel)]="nombre" type="text" placeholder="Nombre del docente" />
+        </label>
+        <label>Correo
+          <input [(ngModel)]="email" type="email" placeholder="correo@ejemplo.com" />
+        </label>
+        <label>Contraseña
+          <input [(ngModel)]="password" type="password" placeholder="Mínimo 8 caracteres" />
+        </label>
+        <label>Rol
+          <select [(ngModel)]="rol">
+            <option value="docente">Docente</option>
+            <option value="administrador">Administrador</option>
+          </select>
+        </label>
+        <button class="btn btn-primary" (click)="crear()" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando…' : 'Crear usuario' }}
+        </button>
+        <p class="muted small">Los docentes solo pueden generar PDC llenando el formulario.</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Usuarios registrados</h2>
+          <button class="btn btn-secondary btn-sm" (click)="cargar()" [disabled]="cargando()">{{ cargando() ? 'Cargando…' : 'Actualizar' }}</button>
+        </div>
+
+        <div *ngIf="!usuarios().length && !cargando()" class="muted">No hay usuarios registrados.</div>
+
+        <div class="users-list">
+          <div class="user-row" *ngFor="let u of usuarios()">
+            <div class="user-main">
+              <div class="user-name">
+                <strong>{{ u.nombre }}</strong>
+                <span class="badge" [class.badge-admin]="u.rol === 'administrador' || u.rol === 'admin'" [class.badge-docente]="u.rol !== 'administrador' && u.rol !== 'admin'">
+                  {{ (u.rol === 'administrador' || u.rol === 'admin') ? 'Administrador' : 'Docente' }}
+                </span>
+                <span class="badge" [class.badge-on]="u.activo" [class.badge-off]="!u.activo">
+                  {{ u.activo ? 'Habilitado' : 'Deshabilitado' }}
+                </span>
+              </div>
+              <div class="muted small">{{ u.email }}</div>
+
+              <div class="edit-box" *ngIf="editId === u.id">
+                <label>Nombre
+                  <input [(ngModel)]="editNombre" type="text" />
+                </label>
+                <label>Rol
+                  <select [(ngModel)]="editRol">
+                    <option value="docente">Docente</option>
+                    <option value="administrador">Administrador</option>
+                  </select>
+                </label>
+                <label>Nueva contraseña (opcional)
+                  <input [(ngModel)]="editPassword" type="password" placeholder="Dejar vacío para no cambiar" />
+                </label>
+                <div class="row-actions">
+                  <button class="btn btn-primary btn-sm" (click)="guardarEdicion(u)" [disabled]="guardando()">Guardar</button>
+                  <button class="btn btn-secondary btn-sm" (click)="cancelarEditar()">Cancelar</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="user-actions" *ngIf="editId !== u.id">
+              <button class="btn btn-secondary btn-sm" (click)="empezarEditar(u)">Editar</button>
+              <button class="btn btn-secondary btn-sm" (click)="toggleActivo(u)" [disabled]="esMismoAdmin(u)">
+                {{ u.activo ? 'Deshabilitar' : 'Habilitar' }}
+              </button>
+              <button class="btn btn-danger btn-sm" (click)="eliminar(u)" [disabled]="esMismoAdmin(u)">Eliminar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>

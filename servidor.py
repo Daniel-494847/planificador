@@ -29,6 +29,9 @@ class ManejadorPDC(http.server.SimpleHTTPRequestHandler):
         ".png": "image/png",
         ".svg": "image/svg+xml",
         ".pdf": "application/pdf",
+        ".csv": "text/csv; charset=utf-8",
+        ".txt": "text/plain; charset=utf-8",
+        ".md": "text/plain; charset=utf-8",
     }
 
     def __init__(self, *args, **kwargs):

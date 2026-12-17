@@ -1,19 +1,23 @@
 // Service Worker: permite usar el generador sin conexión después de la primera visita.
-const CACHE_PDC = 'pdc-v5';
+const CACHE_PDC = 'pdc-v10';
 const ARCHIVOS_BASE = [
     './',
     './index.html',
     './css/styles.css',
     './js/data.js',
+    './js/auth.js',
+    './js/admin.js',
     './js/classifier.js',
     './js/storage.js',
     './js/export.js',
     './js/importer.js',
+    './js/ia.js',
     './js/app.js',
     './manifest.webmanifest',
-    './icono.jpeg',
-    './icono-192.png',
-    './icono-512.png',
+    './plantilla-temas.csv',
+    './frontend/public/icons/icono.jpeg',
+    './frontend/public/icons/icono-192.png',
+    './frontend/public/icons/icono-512.png',
     './vendor/pdf/pdf.min.js',
     './vendor/pdf/pdf.worker.min.js'
 ];

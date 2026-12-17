@@ -1,0 +1,44 @@
+.import-table th,
+.import-table td {
+  vertical-align: middle;
+}
+
+.col-incluir {
+  width: 60px;
+}
+
+.col-trimestre {
+  width: 130px;
+}
+
+.col-area {
+  width: 200px;
+}
+
+.col-confianza {
+  width: 110px;
+}
+
+.badge-conf {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-conf.conf-alta {
+  background: #e7f6ec;
+  color: #1e7e45;
+}
+
+.badge-conf.conf-media {
+  background: #fff4e0;
+  color: #9a6b00;
+}
+
+.badge-conf.conf-baja {
+  background: #fdecea;
+  color: #b02a24;
+}
