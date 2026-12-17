@@ -77,7 +77,11 @@ export function localDelete(id: string|number) {
 }
 export function useLocalAuth(): boolean {
   const w = window as any;
+  // Si hay backend configurado, usar servidor.
   if ((w.__PDC_API_BASE__ || '').trim()) return false;
+  // En desarrollo local (proxy/backend), usar servidor.
   const host = location.hostname;
-  return host === 'daniel-494847.github.io' || host.endsWith('.github.io');
+  if (host === 'localhost' || host === '127.0.0.1') return false;
+  // En hosting estático (GitHub Pages, etc.) sin backend: modo local.
+  return true;
 }
