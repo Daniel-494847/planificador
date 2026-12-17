@@ -14,3 +14,9 @@ pdc_usuarios.db
 backend/pdc_usuarios.db
 frontend/.angular/
 frontend/dist/
+
+# build artifacts (root)
+chunk-*.js
+main-*.js
+styles-*.css
+
