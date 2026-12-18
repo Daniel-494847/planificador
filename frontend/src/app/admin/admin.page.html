@@ -4,7 +4,7 @@
       <div>
         <p class="eyebrow">Administración</p>
         <h1>Usuarios y accesos</h1>
-        <p class="muted">Crea docentes, asigna contraseñas y habilita o deshabilita cuentas.</p>
+        <p class="muted">Crea perfiles autorizados y administra sus accesos de Firebase.</p>
       </div>
       <div class="admin-header-actions">
         <a routerLink="/" class="btn btn-secondary">Volver al planificador</a>
@@ -20,9 +20,10 @@
         <label>Correo
           <input [(ngModel)]="email" type="email" placeholder="correo@ejemplo.com" />
         </label>
-        <label>Contraseña
-          <input [(ngModel)]="password" type="password" placeholder="Mínimo 8 caracteres" />
+        <label>Contraseña inicial de Firebase (opcional)
+          <input [(ngModel)]="password" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" />
         </label>
+        <p class="muted small">Para una cuenta nueva, se crea el acceso en Firebase y se envía verificación por correo. Si ya existe en Firebase, deja este campo vacío.</p>
         <label>Rol
           <select [(ngModel)]="rol">
             <option value="docente">Docente</option>
@@ -32,7 +33,7 @@
         <button class="btn btn-primary" (click)="crear()" [disabled]="guardando()">
           {{ guardando() ? 'Guardando…' : 'Crear usuario' }}
         </button>
-        <p class="muted small">Los docentes solo pueden generar PDC llenando el formulario.</p>
+        <p class="muted small">Solo los perfiles creados por un administrador pueden acceder a la aplicación.</p>
       </section>
 
       <section class="panel">
@@ -67,9 +68,10 @@
                     <option value="administrador">Administrador</option>
                   </select>
                 </label>
-                <label>Nueva contraseña (opcional)
-                  <input [(ngModel)]="editPassword" type="password" placeholder="Dejar vacío para no cambiar" />
+                <label>Contraseña inicial de Firebase (solo cuenta aún no vinculada)
+                  <input [(ngModel)]="editPassword" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" />
                 </label>
+                <p class="muted small">Para cuentas vinculadas, usa el botón de restablecimiento; la contraseña no se cambia desde el panel.</p>
                 <div class="row-actions">
                   <button class="btn btn-primary btn-sm" (click)="guardarEdicion(u)" [disabled]="guardando()">Guardar</button>
                   <button class="btn btn-secondary btn-sm" (click)="cancelarEditar()">Cancelar</button>
@@ -79,6 +81,7 @@
 
             <div class="user-actions" *ngIf="editId !== u.id">
               <button class="btn btn-secondary btn-sm" (click)="empezarEditar(u)">Editar</button>
+              <button class="btn btn-secondary btn-sm" (click)="restablecerPassword(u)">Enviar restablecimiento</button>
               <button class="btn btn-secondary btn-sm" (click)="toggleActivo(u)" [disabled]="esMismoAdmin(u)">
                 {{ u.activo ? 'Deshabilitar' : 'Habilitar' }}
               </button>

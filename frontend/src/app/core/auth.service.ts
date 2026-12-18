@@ -11,13 +11,20 @@ interface RespuestaUsuario {
 }
 
 /**
- * Servicio de cuentas: registro, inicio de sesión y sesión actual.
+ * Servicio de cuentas: inicio de sesión Firebase y sesión local del servidor.
  * Se comunica con el backend Python (backend/app.py) usando cookies de sesión.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly firebase = inject(FirebaseService);
+
+  constructor() {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('pdc_local_users');
+      localStorage.removeItem('pdc_local_session');
+    }
+  }
 
   /** Usuario activo o null si no hay sesión. */
   readonly usuario = signal<Usuario | null>(null);
@@ -52,61 +59,34 @@ export class AuthService {
   }
 
   async iniciarSesion(email: string, password: string): Promise<Usuario> {
+    const credential = await this.firebase.iniciarConCorreo(email, password);
+    return this.desdeFirebase(credential);
+  }
+
+  /** Solicita un enlace de restablecimiento de contraseña al backend. */
+  async solicitarRestablecimientoContrasena(email: string): Promise<string> {
     const datos = await firstValueFrom(
-      this.http.post<RespuestaUsuario>(
-        '/auth/login',
-        { email, password },
+      this.http.post<{ mensaje: string }>(
+        '/auth/password-reset',
+        { email },
         { withCredentials: true }
       )
     );
-    this.usuario.set(datos.usuario);
-    this.invitado.set(false);
-    localStorage.removeItem(CLAVE_INVITADO);
-    return datos.usuario!;
+    return datos.mensaje;
   }
 
-  /**
-   * Inicio de sesión con Google a través de Firebase.
-   * Si la cuenta no existe en el servidor, se crea automáticamente (autoregistro).
-   */
+  /** Inicio de sesión con Google; el servidor exige un perfil creado por admin. */
   async iniciarSesionGoogle(): Promise<Usuario> {
     const credential = await this.firebase.iniciarConGoogle();
     return this.desdeFirebase(credential);
   }
 
-  /**
-   * Autoregistro con Firebase: crea la cuenta con correo y contraseña en
-   * Firebase y, al mismo tiempo, la cuenta de usuario en el servidor.
-   */
-  async registrarseConFirebase(
-    nombre: string,
-    email: string,
-    password: string
-  ): Promise<Usuario> {
-    const credential = await this.firebase.crearCuentaCorreo(email, password);
-    return this.desdeFirebase(credential, nombre);
-  }
-
   /** Intercambia un token de Firebase por la sesión del servidor. */
-  private async desdeFirebase(credential: string, nombre?: string): Promise<Usuario> {
+  private async desdeFirebase(credential: string): Promise<Usuario> {
     const datos = await firstValueFrom(
       this.http.post<RespuestaUsuario>(
         '/auth/firebase',
-        { credential, ...(nombre ? { nombre } : {}) },
-        { withCredentials: true }
-      )
-    );
-    this.usuario.set(datos.usuario);
-    this.invitado.set(false);
-    localStorage.removeItem(CLAVE_INVITADO);
-    return datos.usuario!;
-  }
-
-  async registrarse(nombre: string, email: string, password: string): Promise<Usuario> {
-    const datos = await firstValueFrom(
-      this.http.post<RespuestaUsuario>(
-        '/auth/register',
-        { nombre, email, password },
+        { credential },
         { withCredentials: true }
       )
     );

@@ -16,6 +16,20 @@ export const routes: Routes = [
       },
     ],
   },
+  {
+    path: 'recovery',
+    canActivate: [soloSinSesionGuard],
+    component: AuthLayoutComponent,
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./auth/recovery-password/recovery-password.component').then(
+            (m) => m.RecoveryPasswordComponent
+          ),
+      },
+    ],
+  },
 
   {
     path: 'admin',

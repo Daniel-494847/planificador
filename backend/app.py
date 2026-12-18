@@ -28,7 +28,6 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
-from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -115,6 +114,7 @@ def iniciar_base_datos():
             conexion.execute(
                 "ALTER TABLE usuarios ADD COLUMN activo INTEGER NOT NULL DEFAULT 1"
             )
+        conexion.execute("UPDATE usuarios SET password_hash = ''")
 
 
 iniciar_base_datos()
@@ -127,13 +127,8 @@ def normalizar_rol(rol: str) -> str:
     return "docente"
 
 def asegurar_admin():
-    """Crea (o promueve) la cuenta de administrador al iniciar el servidor.
-
-    Se configura con PDC_ADMIN_EMAIL y PDC_ADMIN_PASSWORD. Si no se
-    definieron, se usa la cuenta por defecto documentada en el README.
-    """
+    """Crea (o promueve) el perfil administrador configurado para Firebase."""
     email = os.environ.get("PDC_ADMIN_EMAIL", "admin@pdc.local").strip().lower()
-    password = os.environ.get("PDC_ADMIN_PASSWORD", "admin1234")
     nombre = (os.environ.get("PDC_ADMIN_NOMBRE", "") or "Administrador").strip()[:80]
     ahora = datetime.now(timezone.utc).isoformat()
 
@@ -149,14 +144,8 @@ def asegurar_admin():
             conexion.execute(
                 "INSERT INTO usuarios (nombre, email, password_hash, rol, creado_en) "
                 "VALUES (?, ?, ?, 'admin', ?)",
-                (nombre, email, generate_password_hash(password), ahora),
+                (nombre, email, "", ahora),
             )
-
-    if password == "admin1234":
-        app.logger.warning(
-            "Administrador creado con la contraseña por defecto. "
-            "Cambia PDC_ADMIN_PASSWORD o la contraseña desde el panel de administración."
-        )
     return email
 
 
@@ -239,35 +228,152 @@ def respuesta_con_sesion(usuario):
 
 
 
-def firebase_verificar(credential: str) -> dict:
-    api_key = os.environ.get(
+class FirebaseAuthError(RuntimeError):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+def _firebase_api_key() -> str:
+    return os.environ.get(
         "FIREBASE_API_KEY",
         "AIzaSyA0azuQPcbMEhaEmdUvBYwKg4DGsrueDl8",
     ).strip()
-    url = "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + quote(api_key, safe="")
+
+
+def _firebase_request(action: str, datos: dict) -> dict:
+    api_key = _firebase_api_key()
+    if not api_key:
+        raise FirebaseAuthError("CONFIGURATION_ERROR", "Firebase no está configurado en el servidor.")
+
+    url = f"https://identitytoolkit.googleapis.com/v1/{action}?key={quote(api_key, safe='')}"
     peticion = Request(
         url,
-        data=json.dumps({"idToken": credential}).encode("utf-8"),
+        data=json.dumps(datos).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
     try:
         with urlopen(peticion, timeout=15) as respuesta:
-            datos = json.loads(respuesta.read().decode("utf-8"))
-    except (HTTPError, URLError, TimeoutError) as error:
-        raise RuntimeError("No se pudo verificar la cuenta de Firebase.") from error
+            resultado = json.loads(respuesta.read().decode("utf-8"))
+    except HTTPError as error:
+        try:
+            cuerpo = json.loads(error.read().decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            cuerpo = {}
+        codigo = str((cuerpo.get("error") or {}).get("message", "")).split(":", 1)[0].strip()
+        mensajes = {
+            "EMAIL_EXISTS": "Ya existe una cuenta de Firebase con ese correo.",
+            "INVALID_EMAIL": "Firebase rechazó el correo indicado.",
+            "WEAK_PASSWORD": "La contraseña no cumple los requisitos de Firebase.",
+            "EMAIL_NOT_FOUND": "No existe una cuenta de Firebase con ese correo.",
+            "OPERATION_NOT_ALLOWED": "El acceso con correo y contraseña no está habilitado en Firebase.",
+            "INVALID_ID_TOKEN": "La sesión de Firebase no es válida.",
+        }
+        raise FirebaseAuthError(
+            codigo or "FIREBASE_ERROR",
+            mensajes.get(codigo, "Firebase rechazó la operación de autenticación."),
+        ) from error
+    except (URLError, TimeoutError) as error:
+        raise FirebaseAuthError(
+            "NETWORK_ERROR",
+            "No se pudo conectar con Firebase. Inténtalo nuevamente.",
+        ) from error
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise FirebaseAuthError(
+            "INVALID_RESPONSE",
+            "Firebase devolvió una respuesta no válida.",
+        ) from error
+    if not isinstance(resultado, dict):
+        raise FirebaseAuthError("INVALID_RESPONSE", "Firebase devolvió una respuesta no válida.")
+    return resultado
+
+
+def _firebase_http_status(error: FirebaseAuthError) -> int:
+    if error.code == "EMAIL_EXISTS":
+        return 409
+    if error.code == "EMAIL_NOT_FOUND":
+        return 404
+    if error.code in {"INVALID_EMAIL", "WEAK_PASSWORD"}:
+        return 400
+    if error.code in {"NETWORK_ERROR", "CONFIGURATION_ERROR"}:
+        return 503
+    return 502
+
+
+def firebase_verificar(credential: str) -> dict:
+    datos = _firebase_request("accounts:lookup", {"idToken": credential})
     usuarios = datos.get("users") or []
     if not usuarios:
         raise RuntimeError("El token de Firebase no es válido.")
     usuario = usuarios[0]
-    proveedores = {str(p.get("providerId", "")) for p in (usuario.get("providerUserInfo") or []) if isinstance(p, dict)}
     verificado = str(usuario.get("emailVerified", "")).lower() in {"true", "1"}
-    solo_password = bool(proveedores) and proveedores.issubset({"password"})
-    if not verificado and not solo_password:
+    if not verificado:
         raise RuntimeError("El correo de Firebase no está verificado.")
     if not usuario.get("localId") or not usuario.get("email"):
         raise RuntimeError("Firebase no devolvió los datos de la cuenta.")
     return usuario
+
+
+def firebase_crear_usuario(email: str, password: str, nombre: str) -> tuple[str, str]:
+    datos = _firebase_request(
+        "accounts:signUp",
+        {
+            "email": email,
+            "password": password,
+            "displayName": nombre,
+            "returnSecureToken": True,
+        },
+    )
+    firebase_uid = str(datos.get("localId", ""))
+    id_token = str(datos.get("idToken", ""))
+    if not firebase_uid or not id_token:
+        raise FirebaseAuthError("INVALID_RESPONSE", "Firebase no devolvió los datos de la cuenta.")
+    try:
+        _firebase_request(
+            "accounts:sendOobCode",
+            {"requestType": "VERIFY_EMAIL", "idToken": id_token},
+        )
+    except FirebaseAuthError:
+        try:
+            _firebase_request("accounts:delete", {"idToken": id_token})
+        except FirebaseAuthError:
+            app.logger.exception("No se pudo limpiar una cuenta Firebase incompleta.")
+        raise
+    return firebase_uid, id_token
+
+
+def firebase_enviar_restablecimiento(email: str) -> None:
+    _firebase_request(
+        "accounts:sendOobCode",
+        {"requestType": "PASSWORD_RESET", "email": email},
+    )
+
+
+@app.post("/auth/password-reset")
+def solicitar_restablecimiento_contrasenia():
+    data = request.get_json(silent=True) or {}
+    email = str(data.get("email", "")).strip().lower()
+    if "@" not in email or len(email) > 254:
+        return jsonify({"error": "Ingresa un correo válido."}), 400
+    try:
+        firebase_enviar_restablecimiento(email)
+    except FirebaseAuthError as error:
+        if error.code == "EMAIL_NOT_FOUND":
+            return jsonify({
+                "mensaje": "Si existe una cuenta con ese correo, recibirás instrucciones para restablecer la contraseña."
+            })
+        return jsonify({"error": str(error)}), _firebase_http_status(error)
+    return jsonify({
+        "mensaje": "Si existe una cuenta con ese correo, recibirás instrucciones para restablecer la contraseña."
+    })
+
+
+def firebase_eliminar_usuario_temporal(id_token: str) -> None:
+    try:
+        _firebase_request("accounts:delete", {"idToken": id_token})
+    except FirebaseAuthError:
+        app.logger.exception("No se pudo limpiar una cuenta Firebase creada sin perfil local.")
 
 def crear_sesion(usuario_id: int) -> str:
     token = secrets.token_urlsafe(32)
@@ -325,7 +431,7 @@ def _usuario_publico(fila):
 def configuracion_auth():
     return jsonify({
         "firebase": {
-            "apiKey": os.environ.get("FIREBASE_API_KEY", "AIzaSyA0azuQPcbMEhaEmdUvBYwKg4DGsrueDl8"),
+            "apiKey": _firebase_api_key(),
             "authDomain": os.environ.get("FIREBASE_AUTH_DOMAIN", "planificador-6896b.firebaseapp.com"),
             "projectId": os.environ.get("FIREBASE_PROJECT_ID", "planificador-6896b"),
             "storageBucket": os.environ.get("FIREBASE_STORAGE_BUCKET", "planificador-6896b.firebasestorage.app"),
@@ -334,13 +440,6 @@ def configuracion_auth():
             "measurementId": os.environ.get("FIREBASE_MEASUREMENT_ID", "G-WJG0L341CX"),
         }
     })
-
-def _buscar_usuario_por_email(conexion, email):
-    return conexion.execute(
-        "SELECT id, nombre, email, password_hash, rol, activo FROM usuarios WHERE email = ?",
-        (email.strip().lower(),),
-    ).fetchone()
-
 def _crear_sesion_respuesta(usuario_fila):
     token = crear_sesion(usuario_fila["id"])
     resp = jsonify({"usuario": _usuario_publico(usuario_fila)})
@@ -353,16 +452,9 @@ def registrar_usuario():
 
 @app.post("/auth/login")
 def iniciar_sesion_login():
-    data = request.get_json(silent=True) or {}
-    email = str(data.get("email", "")).strip().lower()
-    password = str(data.get("password", ""))
-    with conexion_db() as conexion:
-        fila = _buscar_usuario_por_email(conexion, email)
-    if not fila or not fila["password_hash"] or not check_password_hash(fila["password_hash"], password):
-        return jsonify({"error": "Correo o contraseña incorrectos."}), 401
-    if not fila["activo"]:
-        return jsonify({"error": "Tu cuenta está deshabilitada. Contacta al administrador."}), 403
-    return _crear_sesion_respuesta(fila)
+    return jsonify({
+        "error": "El acceso con contraseña local está deshabilitado. Inicia sesión con Firebase Authentication."
+    }), 410
 
 @app.post("/auth/firebase")
 def iniciar_sesion_firebase():
@@ -372,6 +464,12 @@ def iniciar_sesion_firebase():
         return jsonify({"error": "Falta el token de Firebase."}), 400
     try:
         datos = firebase_verificar(credential)
+    except FirebaseAuthError as error:
+        status = 401 if error.code == "INVALID_ID_TOKEN" else 503 if error.code in {
+            "NETWORK_ERROR",
+            "CONFIGURATION_ERROR",
+        } else 502
+        return jsonify({"error": str(error)}), status
     except RuntimeError as error:
         return jsonify({"error": str(error)}), 401
     email = str(datos["email"]).strip().lower()
@@ -379,14 +477,33 @@ def iniciar_sesion_firebase():
     nombre = str(data.get("nombre") or datos.get("displayName") or email.split("@", 1)[0]).strip()[:80]
     ahora = datetime.now(timezone.utc).isoformat()
     with conexion_db() as conexion:
-        fila = conexion.execute(
-            "SELECT id, nombre, email, rol, activo FROM usuarios WHERE firebase_uid = ? OR email = ?",
-            (firebase_uid, email),
+        por_uid = conexion.execute(
+            "SELECT id, nombre, email, rol, activo, firebase_uid FROM usuarios WHERE firebase_uid = ?",
+            (firebase_uid,),
         ).fetchone()
+        por_email = conexion.execute(
+            "SELECT id, nombre, email, rol, activo, firebase_uid FROM usuarios WHERE email = ?",
+            (email,),
+        ).fetchone()
+        if por_uid and por_email and por_uid["id"] != por_email["id"]:
+            return jsonify({
+                "error": "El correo y la identidad de Firebase están asociados a perfiles distintos. Contacta al administrador."
+            }), 409
+        fila = por_uid or por_email
+        if fila and (
+            (fila["firebase_uid"] and fila["firebase_uid"] != firebase_uid)
+            or (por_uid and fila["email"].strip().lower() != email)
+        ):
+            return jsonify({
+                "error": "La cuenta de Firebase no coincide con el perfil local. Contacta al administrador."
+            }), 409
         if fila:
             if not fila["activo"]:
                 return jsonify({"error": "Tu cuenta está deshabilitada. Contacta al administrador."}), 403
-            conexion.execute("UPDATE usuarios SET firebase_uid = ? WHERE id = ?", (firebase_uid, fila["id"]))
+            conexion.execute(
+                "UPDATE usuarios SET firebase_uid = ?, password_hash = '' WHERE id = ?",
+                (firebase_uid, fila["id"]),
+            )
             fila = conexion.execute("SELECT id, nombre, email, rol, activo FROM usuarios WHERE id = ?", (fila["id"],)).fetchone()
         else:
             return jsonify({"error": "Tu cuenta no existe. Pide al administrador que la cree."}), 403
@@ -451,24 +568,43 @@ def listar_usuarios(admin):
 @app.post("/api/admin/usuarios")
 @requiere_admin
 def crear_usuario_admin(admin):
-    datos, error = validar_credenciales(request.get_json(silent=True) or {})
+    datos, error = validar_credenciales(
+        request.get_json(silent=True) or {},
+        password_requerido=False,
+    )
     if error:
         return jsonify({"error": error}), 400
 
     ahora = datetime.now(timezone.utc).isoformat()
+    firebase_usuario = None
     try:
         with conexion_db() as conexion:
+            existente = conexion.execute(
+                "SELECT id FROM usuarios WHERE email = ?",
+                (datos["email"],),
+            ).fetchone()
+            if existente:
+                return jsonify({"error": "Ya existe una cuenta con ese correo."}), 409
             cursor = conexion.execute(
                 "INSERT INTO usuarios (nombre, email, password_hash, rol, activo, creado_en) "
-                "VALUES (?, ?, ?, ?, 1, ?)",
+                "VALUES (?, ?, '', ?, 1, ?)",
                 (
                     datos["nombre"],
                     datos["email"],
-                    generate_password_hash(datos["password"]),
                     datos["rol"],
                     ahora,
                 ),
             )
+            if datos["password"]:
+                firebase_usuario = firebase_crear_usuario(
+                    datos["email"],
+                    datos["password"],
+                    datos["nombre"],
+                )
+                conexion.execute(
+                    "UPDATE usuarios SET firebase_uid = ? WHERE id = ?",
+                    (firebase_usuario[0], cursor.lastrowid),
+                )
             usuario = {
                 "id": cursor.lastrowid,
                 "nombre": datos["nombre"],
@@ -477,10 +613,24 @@ def crear_usuario_admin(admin):
                 "activo": True,
                 "creado_en": ahora,
             }
+    except FirebaseAuthError as error:
+        if firebase_usuario:
+            firebase_eliminar_usuario_temporal(firebase_usuario[1])
+        return jsonify({"error": str(error)}), _firebase_http_status(error)
     except sqlite3.IntegrityError:
+        if firebase_usuario:
+            firebase_eliminar_usuario_temporal(firebase_usuario[1])
         return jsonify({"error": "Ya existe una cuenta con ese correo."}), 409
+    except sqlite3.Error:
+        if firebase_usuario:
+            firebase_eliminar_usuario_temporal(firebase_usuario[1])
+        app.logger.exception("No se pudo guardar el perfil después de crear la cuenta Firebase.")
+        return jsonify({"error": "No se pudo guardar el perfil local del usuario."}), 500
 
-    return jsonify({"usuario": usuario}), 201
+    return jsonify({
+        "usuario": usuario,
+        "firebase": "verificacion_enviada" if firebase_usuario else "perfil_para_cuenta_existente",
+    }), 201
 
 
 @app.put("/api/admin/usuarios/<int:id_usuario>")
@@ -490,7 +640,7 @@ def editar_usuario_admin(admin, id_usuario):
 
     with conexion_db() as conexion:
         fila = conexion.execute(
-            "SELECT id, nombre, email, rol, activo, creado_en FROM usuarios WHERE id = ?",
+            "SELECT id, nombre, email, rol, activo, creado_en, firebase_uid FROM usuarios WHERE id = ?",
             (id_usuario,),
         ).fetchone()
         if not fila:
@@ -503,6 +653,10 @@ def editar_usuario_admin(admin, id_usuario):
         password = str(data.get("password", "") or "")
         if password and not (8 <= len(password) <= 128):
             return jsonify({"error": "La contraseña debe tener entre 8 y 128 caracteres."}), 400
+        if password and fila["firebase_uid"]:
+            return jsonify({
+                "error": "Esta cuenta ya está vinculada a Firebase. Usa la opción de restablecimiento por correo."
+            }), 409
 
         rol = normalizar_rol(data.get("rol", fila["rol"] or "docente"))
         activo = fila["activo"] if data.get("activo") is None else (1 if data.get("activo") else 0)
@@ -511,14 +665,21 @@ def editar_usuario_admin(admin, id_usuario):
         if id_usuario == admin["id"] and not activo:
             return jsonify({"error": "No puedes deshabilitar tu propia cuenta."}), 400
 
+        firebase_usuario = None
+        if password:
+            try:
+                firebase_usuario = firebase_crear_usuario(fila["email"], password, nombre)
+            except FirebaseAuthError as error:
+                return jsonify({"error": str(error)}), _firebase_http_status(error)
+
         conexion.execute(
             "UPDATE usuarios SET nombre = ?, rol = ?, activo = ? WHERE id = ?",
             (nombre, rol, activo, id_usuario),
         )
-        if password:
+        if firebase_usuario:
             conexion.execute(
-                "UPDATE usuarios SET password_hash = ? WHERE id = ?",
-                (generate_password_hash(password), id_usuario),
+                "UPDATE usuarios SET firebase_uid = ?, password_hash = '' WHERE id = ?",
+                (firebase_usuario[0], id_usuario),
             )
 
     return jsonify({
@@ -531,6 +692,23 @@ def editar_usuario_admin(admin, id_usuario):
             "creado_en": fila["creado_en"],
         }
     })
+
+
+@app.post("/api/admin/usuarios/<int:id_usuario>/restablecer-password")
+@requiere_admin
+def restablecer_password_usuario_admin(admin, id_usuario):
+    with conexion_db() as conexion:
+        fila = conexion.execute(
+            "SELECT email FROM usuarios WHERE id = ?",
+            (id_usuario,),
+        ).fetchone()
+    if not fila:
+        return jsonify({"error": "La cuenta no existe."}), 404
+    try:
+        firebase_enviar_restablecimiento(fila["email"])
+    except FirebaseAuthError as error:
+        return jsonify({"error": str(error)}), _firebase_http_status(error)
+    return jsonify({"ok": True, "mensaje": "Se envió el enlace de restablecimiento por correo."})
 
 
 @app.delete("/api/admin/usuarios/<int:id_usuario>")

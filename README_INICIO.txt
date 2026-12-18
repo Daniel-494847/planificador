@@ -81,6 +81,9 @@ CUENTAS, GOOGLE, GEMINI Y MODO LOCAL
   Si usas otro proyecto, define FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN,
   FIREBASE_PROJECT_ID, FIREBASE_STORAGE_BUCKET,
   FIREBASE_MESSAGING_SENDER_ID y FIREBASE_APP_ID.
+- Las contraseñas se administran exclusivamente con Firebase Authentication;
+  no se guardan en Firestore ni en el perfil SQLite. Los roles y perfiles de
+  la aplicación permanecen en SQLite.
 - Para HTTPS publicado, define PDC_COOKIE_SECURE=true.
 - Para el servidor local, backend/app.py escucha en http://127.0.0.1:5001/.
   La interfaz local puede usar ese servidor para cuentas, estado y Gemini.
@@ -105,27 +108,25 @@ ASISTENTE IA (SIN CLAVE NI CONFIGURACIÓN)
 - Sin sesión: la tarjeta pide iniciar sesión en lugar de pedir una clave.
 
 CUENTAS DE USUARIO Y ADMINISTRADOR
-- El backend crea la cuenta de administrador al iniciar:
-      correo: admin@pdc.local    contraseña: admin1234
-  Cámbiala cuanto antes (desde el panel o con las variables de entorno
-  PDC_ADMIN_EMAIL, PDC_ADMIN_PASSWORD y PDC_ADMIN_NOMBRE).
+- El backend crea el perfil administrador al iniciar. Define
+  PDC_ADMIN_EMAIL con el mismo correo de la cuenta Firebase administradora;
+  opcionalmente define PDC_ADMIN_NOMBRE.
 - Al iniciar sesión como administrador aparece el botón
   "Administrador" junto a tu nombre. Desde ahí puedes:
-  * Añadir usuario: nombre, correo electrónico, contraseña y rol
-    (usuario o administrador).
-  * Cambiar la contraseña de cualquier cuenta.
-  * Cambiar el rol de una cuenta (usuario <-> administrador).
+  * Autorizar un perfil existente de Firebase o crear una cuenta de
+    correo/contraseña en Firebase Authentication.
+  * Enviar un enlace de restablecimiento de contraseña.
+  * Cambiar el rol de una cuenta (docente o administrador).
   * Eliminar una cuenta (las sesiones abiertas se cierran solas).
 - Un administrador no puede eliminarse a sí mismo ni quitarse su rol.
-- Las cuentas creadas entran con "Iniciar sesión" usando ese correo y
-  contraseña; no necesitan verificación de correo.
-- El formulario usa Firebase Auth (correo y contraseña) cuando está
-  habilitado en la consola de Firebase: Authentication → Sign-in
-  method → Email/Password. Si Firebase no atendió, entra con la cuenta
-  del servidor (las del panel de administración). Pueden convivir las
-  dos: si la cuenta existe en ambos lugares, entra por Firebase.
-- Todo esto requiere backend/app.py en marcha. Sin backend, la app
-  funciona igual con "Continuar sin cuenta" y los datos en el navegador.
+- Las cuentas nuevas de correo/contraseña deben verificar su correo antes
+  de iniciar sesión. Las contraseñas no se escriben en Firestore ni SQLite.
+- Los hashes de contraseñas antiguas se borran al iniciar esta versión.
+  El administrador debe crear el acceso correspondiente en Firebase o
+  autorizar una cuenta Firebase existente; el perfil y su rol se conservan.
+- El autorregistro está deshabilitado: solo los perfiles creados por un
+  administrador pueden acceder a la aplicación.
+- Todo esto requiere backend/app.py en marcha.
 
 ESTRUCTURA
 - index.html              Interfaz principal

@@ -50,15 +50,27 @@ export class AdminPage implements OnInit {
   }
 
   async crear(): Promise<void> {
-    if (!this.nombre.trim() || !this.email.trim() || !this.password.trim()) {
-      this.avisos.error('Completa nombre, correo y contraseña.');
+    const password = this.password.trim();
+    if (!this.nombre.trim() || !this.email.trim()) {
+      this.avisos.error('Completa nombre y correo.');
+      return;
+    }
+    if (password && (password.length < 8 || password.length > 128)) {
+      this.avisos.error('La contraseña debe tener entre 8 y 128 caracteres.');
       return;
     }
     this.guardando.set(true);
     try {
-      await this.admin.crearUsuario({ nombre: this.nombre.trim(), email: this.email.trim(), password: this.password, rol: this.rol });
+      await this.admin.crearUsuario({
+        nombre: this.nombre.trim(),
+        email: this.email.trim(),
+        ...(password ? { password } : {}),
+        rol: this.rol,
+      });
       this.nombre = ''; this.email = ''; this.password = ''; this.rol = 'docente';
-      this.avisos.ok('Usuario creado.');
+      this.avisos.ok(password
+        ? 'Cuenta creada en Firebase. Se envió un correo para verificarla.'
+        : 'Perfil creado. El usuario debe acceder con una cuenta existente de Firebase.');
       await this.cargar();
     } catch (e: any) {
       this.avisos.error(e?.error?.error || e?.message || 'No se pudo crear el usuario.');
@@ -82,16 +94,31 @@ export class AdminPage implements OnInit {
   async guardarEdicion(u: UsuarioAdmin): Promise<void> {
     this.guardando.set(true);
     try {
-      const payload: any = { nombre: this.editNombre.trim(), rol: this.editRol };
+      const payload: {
+        nombre: string;
+        rol: 'docente' | 'administrador';
+        password?: string;
+      } = { nombre: this.editNombre.trim(), rol: this.editRol };
       if (this.editPassword.trim()) payload.password = this.editPassword;
       await this.admin.actualizarUsuario(u.id, payload);
-      this.avisos.ok('Usuario actualizado.');
+      this.avisos.ok(this.editPassword.trim()
+        ? 'Cuenta Firebase creada. Se envió un correo para verificarla.'
+        : 'Usuario actualizado.');
       this.cancelarEditar();
       await this.cargar();
     } catch (e: any) {
       this.avisos.error(e?.error?.error || e?.message || 'No se pudo actualizar.');
     } finally {
       this.guardando.set(false);
+    }
+  }
+
+  async restablecerPassword(u: UsuarioAdmin): Promise<void> {
+    try {
+      await this.admin.restablecerPassword(u.id);
+      this.avisos.ok('Se envió el enlace de restablecimiento por correo.');
+    } catch (e: any) {
+      this.avisos.error(e?.error?.error || e?.message || 'No se pudo enviar el enlace.');
     }
   }
 

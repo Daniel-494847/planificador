@@ -132,41 +132,31 @@
         return authFirebase;
     }
 
-    // Intenta iniciar (o crear) la cuenta en Firebase Auth. Devuelve la
-    // sesión del servidor o null si Firebase no atendió (proveedor de
-    // correo desactivado, cuenta solo en el servidor, sin conexión...).
+    // Las credenciales de correo y contraseña solo se validan en Firebase Auth.
     async function entrarCorreoFirebase(correo, clave, modo, nombre) {
-        try {
-            const ctx = await obtenerAuthFirebase();
-            if (!ctx) return null;
-            const resultado = modo === 'register'
-                ? await ctx.modulos.createUserWithEmailAndPassword(ctx.auth, correo, clave)
-                : await ctx.modulos.signInWithEmailAndPassword(ctx.auth, correo, clave);
-            const credential = await resultado.user.getIdToken();
-            const cuerpo = { credential };
-            if (modo === 'register' && nombre) cuerpo.nombre = nombre;
-            return await solicitud('/auth/firebase', {
-                method: 'POST',
-                body: JSON.stringify(cuerpo)
-            });
-        } catch (err) {
-            console.info('Correo por Firebase no atendió; se usa la cuenta del servidor.', err && err.code);
-            return null;
+        if (modo === 'register') {
+            throw new Error('El autorregistro está deshabilitado. Solicita acceso al administrador.');
         }
+        const ctx = await obtenerAuthFirebase();
+        if (!ctx) throw new Error('Firebase no está configurado en el servidor.');
+        const resultado = await ctx.modulos.signInWithEmailAndPassword(ctx.auth, correo, clave);
+        if (!resultado.user.emailVerified) {
+            try {
+                await ctx.modulos.sendEmailVerification(resultado.user);
+            } finally {
+                await ctx.modulos.signOut(ctx.auth);
+            }
+            throw new Error('Verifica tu correo. Se envió un nuevo enlace de confirmación.');
+        }
+        const credential = await resultado.user.getIdToken();
+        return solicitud('/auth/firebase', {
+            method: 'POST',
+            body: JSON.stringify({ credential })
+        });
     }
 
-    // Primero Firebase Auth y, si no responde, la cuenta del servidor
-    // (las que añade el administrador en su panel).
     async function entrarCorreo(correo, clave, modo, nombre) {
-        const porFirebase = await entrarCorreoFirebase(correo, clave, modo, nombre);
-        if (porFirebase && porFirebase.usuario) return porFirebase;
-        const ruta = modo === 'register' ? '/auth/register' : '/auth/login';
-        const payload = { email: correo, password: clave };
-        if (modo === 'register') payload.nombre = nombre;
-        return solicitud(ruta, {
-            method: 'POST',
-            body: JSON.stringify(payload)
-        });
+        return entrarCorreoFirebase(correo, clave, modo, nombre);
     }
 
     async function configurarGoogle(overlay) {

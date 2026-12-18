@@ -65,12 +65,21 @@ export class FirebaseService {
     }
   }
 
-  /** Crea una cuenta con correo y contraseña en Firebase y devuelve el token. */
-  async crearCuentaCorreo(email: string, password: string): Promise<string> {
+  /** Inicia sesión con correo y contraseña administrados por Firebase Auth. */
+  async iniciarConCorreo(email: string, password: string): Promise<string> {
     const auth = await this.obtenerAuth();
-    const { createUserWithEmailAndPassword } = await import('firebase/auth');
+    const { signInWithEmailAndPassword, sendEmailVerification, signOut } =
+      await import('firebase/auth');
     try {
-      const resultado = await createUserWithEmailAndPassword(auth, email, password);
+      const resultado = await signInWithEmailAndPassword(auth, email, password);
+      if (!resultado.user.emailVerified) {
+        try {
+          await sendEmailVerification(resultado.user);
+        } finally {
+          await signOut(auth);
+        }
+        throw new Error('Verifica tu correo. Se envió un nuevo enlace de confirmación.');
+      }
       return await resultado.user.getIdToken();
     } catch (error) {
       throw new Error(mensajeFirebase(error));
@@ -116,6 +125,8 @@ function mensajeFirebase(error: unknown): string {
       return 'Correo o contraseña incorrectos.';
     case 'auth/network-request-failed':
       return 'No hay conexión con Firebase. Revisa tu internet.';
+    case 'auth/too-many-requests':
+      return 'Firebase bloqueó temporalmente los intentos. Espera e inténtalo nuevamente.';
     default:
       if (error instanceof Error && error.message) return error.message;
       return 'No se pudo conectar con Firebase.';
