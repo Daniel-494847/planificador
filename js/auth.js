@@ -1,10 +1,12 @@
 // ===================== CUENTAS Y SESIONES =====================
 
 (function () {
+    const host = (location.hostname || '').toLowerCase();
+    const esLocal = host === 'localhost' || host === '127.0.0.1' || host === '';
     const API_BASE = window.PDC_API_BASE || (
-        ['localhost', '127.0.0.1'].includes(location.hostname) && location.port === '5000'
-            ? 'http://127.0.0.1:5001'
-            : ''
+        esLocal
+            ? (location.port === '5000' ? 'http://127.0.0.1:5001' : '')
+            : 'https://planificador-pdc-api.onrender.com'
     );
 
     async function solicitud(ruta, opciones = {}) {
