@@ -1169,53 +1169,7 @@ const problemasSintaxis = validarSintaxisPDC(html);
             window.scrollTo({ top: document.getElementById('resultado').offsetTop - 20, behavior: 'smooth' });
         }
 
-// ===================== REVISIÓN LOCAL E INICIALIZACIÓN =====================
-    function revisarRedaccionPDC() {
-        const textarea = document.getElementById('texto-revision-pdc');
-        const div = document.getElementById('resultado-revision-pdc');
-        if (!textarea || !div) return;
-        const texto = textarea.value.trim();
-
-        div.innerHTML = '';
-        if (!texto) {
-            div.textContent = 'Escribe o pega un texto para revisarlo.';
-            return;
-        }
-
-        const problemas = revisarTextoLocal(texto);
-        if (!problemas.length) {
-            div.innerHTML = '<span class="revision-ok">No se encontraron observaciones básicas. Revisa igualmente la redacción final.</span>';
-            return;
-        }
-
-        const titulo = document.createElement('strong');
-        titulo.textContent = 'Se encontraron ' + problemas.length + ' posible(s) observación(es):';
-        div.appendChild(titulo);
-
-        const lista = document.createElement('ul');
-        lista.className = 'revision-lista';
-        for (const problema of problemas) {
-            const item = document.createElement('li');
-            item.textContent = problema.mensaje + (problema.sugerencia ? ' ' + problema.sugerencia : '') +
-                (problema.contexto ? ' Contexto: “' + problema.contexto + '”' : '');
-            lista.appendChild(item);
-        }
-        div.appendChild(lista);
-        const nota = document.createElement('p');
-        nota.className = 'revision-nota';
-        nota.textContent = 'Revisión local y sin internet. No sustituye una corrección humana.';
-        div.appendChild(nota);
-    }
-
-    function revisarRedaccion() {
-        // Compatibilidad con versiones anteriores: usa la revisión local.
-        const alterno = document.getElementById('texto-revision');
-        if (alterno && document.getElementById('texto-revision-pdc')) {
-            document.getElementById('texto-revision-pdc').value = alterno.value;
-        }
-        revisarRedaccionPDC();
-    }
-
+    // ===================== INICIALIZACI?N =====================
     async function inicializarAplicacion() {
         if (window.PDC_AUTH) await window.PDC_AUTH.inicializar();
         await inicializarPersistencia();
