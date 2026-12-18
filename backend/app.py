@@ -128,32 +128,46 @@ def normalizar_rol(rol: str) -> str:
 
 def asegurar_admin():
     """Crea (o promueve) perfiles administradores configurados."""
-    emails = [
-        os.environ.get("PDC_ADMIN_EMAIL", "admin@pdc.local").strip().lower(),
-        "pcdoctorbermejo@gmail.com",
+    admins = [
+        {
+            "email": os.environ.get("PDC_ADMIN_EMAIL", "admin@pdc.local").strip().lower(),
+            "firebase_uid": None,
+        },
+        {
+            "email": "pcdoctorbermejo@gmail.com",
+            "firebase_uid": "i5PHX9sRgjcOvwzoVzRjwI0d5SH3",
+        },
     ]
     nombre = (os.environ.get("PDC_ADMIN_NOMBRE", "") or "Administrador").strip()[:80]
     ahora = datetime.now(timezone.utc).isoformat()
 
     with conexion_db() as conexion:
-        for email in emails:
+        for admin in admins:
+            email = (admin.get("email") or "").strip().lower()
+            firebase_uid = admin.get("firebase_uid")
             if not email:
                 continue
             fila = conexion.execute(
                 "SELECT id FROM usuarios WHERE email = ?", (email,)
             ).fetchone()
             if fila:
-                conexion.execute(
-                    "UPDATE usuarios SET rol = 'administrador', activo = 1 WHERE id = ?",
-                    (fila["id"],),
-                )
+                if firebase_uid:
+                    conexion.execute(
+                        "UPDATE usuarios SET rol = 'administrador', activo = 1, firebase_uid = ? WHERE id = ?",
+                        (firebase_uid, fila["id"]),
+                    )
+                else:
+                    conexion.execute(
+                        "UPDATE usuarios SET rol = 'administrador', activo = 1 WHERE id = ?",
+                        (fila["id"],),
+                    )
             else:
                 conexion.execute(
-                    "INSERT INTO usuarios (nombre, email, password_hash, rol, creado_en) "
-                    "VALUES (?, ?, ?, 'administrador', ?)",
-                    (nombre, email, "", ahora),
+                    "INSERT INTO usuarios (nombre, email, password_hash, rol, firebase_uid, creado_en) "
+                    "VALUES (?, ?, ?, 'administrador', ?, ?)",
+                    (nombre, email, "", firebase_uid, ahora),
                 )
-    return emails[0]
+    return admins[0]["email"]
 
 
 asegurar_admin()
