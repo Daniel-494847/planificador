@@ -21,8 +21,7 @@
     "playwright-core": "^1.66.0"
   },
   "dependencies": {
-    "bootstrap": "^5.3.9",
-    "firebase": "^13.5.0"
+    "bootstrap": "^5.3.9"
   },
   "allowScripts": {
     "@firebase/util@1.15.4": true,

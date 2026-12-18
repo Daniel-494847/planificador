@@ -1,7 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
-import { AuthService } from '../../core/auth.service';
+import { Injectable, signal } from '@angular/core';
 import type { CamposFormulario, EstadoPdc, TemaManual } from '../../core/models';
 import { normalizarTexto } from './classifier';
 
@@ -110,34 +107,18 @@ export function sanearEstado(guardado: unknown): EstadoPdc {
 }
 
 /**
- * Persistencia local + cuenta: guarda el formulario, los temas manuales
- * y las selecciones. Equivale a js/storage.js.
+ * Persistencia local: guarda el formulario, los temas manuales y las selecciones.
  */
 @Injectable({ providedIn: 'root' })
 export class StorageService {
-  private readonly http = inject(HttpClient);
-  private readonly auth = inject(AuthService);
-
   readonly estado = signal<EstadoPdc>(estadoVacio());
   readonly ultimoGuardado = signal('');
 
   private pendiente: ReturnType<typeof setTimeout> | null = null;
 
-  private claveEstado(): string {
-    return `${ESTADO_KEY_BASE}_${this.auth.claveUsuario}`;
-  }
-
   async cargar(): Promise<EstadoPdc> {
-    const clave = this.claveEstado();
     try {
-      let crudo = localStorage.getItem(clave);
-      if (!crudo && this.auth.claveUsuario !== 'guest') {
-        const legado = localStorage.getItem(ESTADO_KEY_BASE);
-        if (legado) {
-          localStorage.setItem(clave, legado);
-          crudo = legado;
-        }
-      }
+      const crudo = localStorage.getItem(ESTADO_KEY_BASE);
       if (crudo) {
         const guardado = JSON.parse(crudo) as EstadoPdc;
         if (guardado && typeof guardado === 'object') this.estado.set(sanearEstado(guardado));
@@ -145,37 +126,16 @@ export class StorageService {
     } catch (error) {
       console.warn('No se pudo cargar el estado guardado:', error);
     }
-
-    if (this.auth.autenticado()) {
-      try {
-        const datos = await firstValueFrom(
-          this.http.get<{ estado: EstadoPdc | null }>('/api/estado', { withCredentials: true })
-        );
-        if (datos.estado) this.estado.set(sanearEstado(datos.estado));
-      } catch (error) {
-        console.warn('No se pudo cargar el estado desde la cuenta:', error);
-      }
-    }
     return this.estado();
   }
 
   async guardar(): Promise<void> {
     const actual = this.estado();
     try {
-      localStorage.setItem(this.claveEstado(), JSON.stringify(actual));
+      localStorage.setItem(ESTADO_KEY_BASE, JSON.stringify(actual));
       this.marcarGuardado();
     } catch (error) {
       console.warn('No se pudo guardar el estado:', error);
-    }
-
-    if (this.auth.autenticado()) {
-      try {
-        await firstValueFrom(
-          this.http.put('/api/estado', { estado: actual }, { withCredentials: true })
-        );
-      } catch (error) {
-        console.warn('No se pudo guardar el estado en la cuenta:', error);
-      }
     }
   }
 

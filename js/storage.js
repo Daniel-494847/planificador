@@ -16,8 +16,7 @@ let estado = {
 let _guardadoPendiente = null;
 
 function claveEstado() {
-    const usuario = window.PDC_USER_ID || 'guest';
-    return `${ESTADO_KEY_BASE}_${usuario}`;
+    return ESTADO_KEY_BASE;
 }
 
 function estadoVacio() {
@@ -107,31 +106,14 @@ function sanearEstado(guardado) {
 }
 
 async function cargarEstado() {
-    const clave = claveEstado();
     try {
-        let crudo = localStorage.getItem(clave);
-        if (!crudo && window.PDC_USER_ID !== 'guest') {
-            const legado = localStorage.getItem(ESTADO_KEY_BASE);
-            if (legado) {
-                localStorage.setItem(clave, legado);
-                crudo = legado;
-            }
-        }
+        const crudo = localStorage.getItem(claveEstado());
         if (crudo) {
             const guardado = JSON.parse(crudo);
             if (guardado && typeof guardado === 'object') estado = sanearEstado(guardado);
         }
     } catch (error) {
         console.warn('No se pudo cargar el estado guardado:', error);
-    }
-
-    if (window.PDC_USUARIO_ACTUAL && window.PDC_AUTH) {
-        try {
-            const datos = await window.PDC_AUTH.solicitud('/api/estado');
-            if (datos.estado) estado = sanearEstado(datos.estado);
-        } catch (error) {
-            console.warn('No se pudo cargar el estado desde la cuenta:', error);
-        }
     }
     return estado;
 }
@@ -142,17 +124,6 @@ async function guardarEstado() {
         marcarGuardado();
     } catch (error) {
         console.warn('No se pudo guardar el estado:', error);
-    }
-
-    if (window.PDC_USUARIO_ACTUAL && window.PDC_AUTH) {
-        try {
-            await window.PDC_AUTH.solicitud('/api/estado', {
-                method: 'PUT',
-                body: JSON.stringify({ estado })
-            });
-        } catch (error) {
-            console.warn('No se pudo guardar el estado en la cuenta:', error);
-        }
     }
 }
 

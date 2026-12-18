@@ -16,20 +16,6 @@
         </p>
       </div>
     </div>
-    <div class="sesion">
-      @if (auth.usuario(); as usuario) {
-        <span>Sesión: <strong>{{ usuario.nombre }}</strong></span>
-        <span class="badge text-bg-light">{{ auth.esAdmin() ? 'Administrador' : 'Docente' }}</span>
-        @if (auth.esAdmin()) {
-          <a routerLink="/admin" class="btn btn-outline-light btn-sm">Administración</a>
-        }
-      } @else if (auth.esInvitado()) {
-        <span class="badge text-bg-light">Modo invitado</span>
-      }
-      <button type="button" class="btn btn-outline-light btn-sm" (click)="cerrarSesion()">
-        Cerrar sesión
-      </button>
-    </div>
   </header>
 
   <main class="container-fluid px-3 px-md-5 py-4">
@@ -243,13 +229,11 @@
       </div>
     </section>
 
-    @if (!auth.autenticado() || auth.esAdmin()) {
     <!-- ============ IMPORTAR PLAN ANUAL ============ -->
     <app-importar
       [trimestre]="trimestre()"
       (actualizado)="cargarEstado()"
     />
-    }
 
     <!-- ============ ACCIONES ============ -->
     <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
@@ -257,7 +241,6 @@
         Generar PDC
       </button>
       <button type="button" class="btn btn-secondary" (click)="limpiar()">Limpiar</button>
-      @if (!auth.autenticado() || auth.esAdmin()) {
       <button type="button" class="btn btn-outline-secondary" (click)="exportarProyecto()">
         Exportar respaldo (.json)
       </button>
@@ -265,7 +248,6 @@
         Importar respaldo
         <input type="file" accept=".json" hidden (change)="importarProyecto($event)" />
       </label>
-      }
       @if (storage.ultimoGuardado()) {
         <span class="badge text-bg-success">{{ storage.ultimoGuardado() }}</span>
       }

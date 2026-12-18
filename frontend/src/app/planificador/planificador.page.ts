@@ -7,10 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AuthService } from '../core/auth.service';
-import { mensajeError } from '../core/auth.interceptor';
 import { AvisoService } from '../shared/aviso.service';
 import { patData } from './data/pat.data';
 import { ExportService } from './services/export.service';
@@ -23,18 +20,16 @@ import type { TemaManual } from '../core/models';
 
 @Component({
   selector: 'app-planificador',
-  imports: [ReactiveFormsModule, RouterLink, ImportarComponent],
+  imports: [ReactiveFormsModule, ImportarComponent],
   templateUrl: './planificador.page.html',
   styleUrl: './planificador.page.css',
 })
 export class PlanificadorPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly router = inject(Router);
   protected readonly storage = inject(StorageService);
   private readonly exportar = inject(ExportService);
   private readonly avisos = inject(AvisoService);
-  protected readonly auth = inject(AuthService);
 
   protected readonly cargando = signal(true);
   protected readonly trimestre = signal('1');
@@ -288,20 +283,12 @@ export class PlanificadorPage implements OnInit {
       await this.cargarEstado();
       this.avisos.ok('Respaldo importado correctamente.');
     } catch (error) {
-      this.avisos.error(mensajeError(error));
+      this.avisos.error(error instanceof Error ? error.message : 'No se pudo importar el respaldo.');
     } finally {
       (evento.target as HTMLInputElement).value = '';
     }
   }
 
-  protected async cerrarSesion(): Promise<void> {
-    try {
-      await this.auth.cerrarSesion();
-      await this.router.navigateByUrl('/login');
-    } catch (error) {
-      this.avisos.error(mensajeError(error));
-    }
-  }
 
   /** Datos del documento que enriquecen las preguntas libres al asistente IA. */
   protected contextoIa(): string {

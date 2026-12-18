@@ -1,14 +1,4 @@
-/** Modelos compartidos de la aplicación. */
-
-export type RolUsuario = 'administrador' | 'docente';
-
-export interface Usuario {
-  id: number | string;
-  nombre: string;
-  email?: string;
-  rol?: RolUsuario | string;
-  activo?: boolean;
-}
+﻿/** Modelos compartidos de la aplicación. */
 
 /** Formulario del PDC (campos persistibles). */
 export type CamposFormulario = Record<string, string>;
@@ -28,7 +18,6 @@ export interface EstadoPdc {
   /** { "1": { "Matemática": ["contenido pat"] } } */
   seleccionados: Record<string, Record<string, string[]>>;
 }
-
 
 export interface Momentos {
   practica: string;
