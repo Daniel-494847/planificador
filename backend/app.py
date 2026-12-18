@@ -127,26 +127,33 @@ def normalizar_rol(rol: str) -> str:
     return "docente"
 
 def asegurar_admin():
-    """Crea (o promueve) el perfil administrador configurado para Firebase."""
-    email = os.environ.get("PDC_ADMIN_EMAIL", "admin@pdc.local").strip().lower()
+    """Crea (o promueve) perfiles administradores configurados."""
+    emails = [
+        os.environ.get("PDC_ADMIN_EMAIL", "admin@pdc.local").strip().lower(),
+        "pcdoctorbermejo@gmail.com",
+    ]
     nombre = (os.environ.get("PDC_ADMIN_NOMBRE", "") or "Administrador").strip()[:80]
     ahora = datetime.now(timezone.utc).isoformat()
 
     with conexion_db() as conexion:
-        fila = conexion.execute(
-            "SELECT id FROM usuarios WHERE email = ?", (email,)
-        ).fetchone()
-        if fila:
-            conexion.execute(
-                "UPDATE usuarios SET rol = 'administrador', activo = 1 WHERE id = ?", (fila["id"],)
-            )
-        else:
-            conexion.execute(
-                "INSERT INTO usuarios (nombre, email, password_hash, rol, creado_en) "
-                "VALUES (?, ?, ?, 'admin', ?)",
-                (nombre, email, "", ahora),
-            )
-    return email
+        for email in emails:
+            if not email:
+                continue
+            fila = conexion.execute(
+                "SELECT id FROM usuarios WHERE email = ?", (email,)
+            ).fetchone()
+            if fila:
+                conexion.execute(
+                    "UPDATE usuarios SET rol = 'administrador', activo = 1 WHERE id = ?",
+                    (fila["id"],),
+                )
+            else:
+                conexion.execute(
+                    "INSERT INTO usuarios (nombre, email, password_hash, rol, creado_en) "
+                    "VALUES (?, ?, ?, 'administrador', ?)",
+                    (nombre, email, "", ahora),
+                )
+    return emails[0]
 
 
 asegurar_admin()
