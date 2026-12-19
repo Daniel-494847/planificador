@@ -13,6 +13,7 @@ import { AuthService } from '../services/auth.service';
 import { PlanificadorService } from '../services/planificador-firestore.service';
 import { GeminiService } from '../services/gemini.service';
 import { patData } from './data/pat.data';
+import { PROMPT_MAESTRO_PDC } from './data/prompt-pdc';
 import { ExportService } from './services/export.service';
 import { StorageService } from './services/storage.service';
 import { normalizarTexto } from './services/classifier';
@@ -358,21 +359,17 @@ export class PlanificadorPage implements OnInit {
       .map(([area, items]) => `- ${area}: ${items.join(' | ')}`)
       .join('\n');
     const instruccion = [
-      'Eres un asistente pedag?gico experto en el curr?culo boliviano (PDC). Mejora y completa el siguiente PDC.',
-      'REGLAS OBLIGATORIAS:',
-      '- Respeta la estructura: Pr?ctica, Teor?a, Valoraci?n, Producci?n y las dimensiones SER/SABER/HACER/DECIDIR.',
-      '- Los temas/contenidos seleccionados deben caber y distribuirse dentro de las 4 semanas del PDC (no dejes semanas vac?as ni sobrecargues una sola).',
-      '- Si los temas seleccionados NO caben en 4 semanas, DEBES crear SUBTEMAS en funci?n del tema principal y repartirlos por semana (Semana 1 a Semana 4).',
-      '- En la COLUMNA DE CONTENIDOS/ACTIVIDADES de cada semana debe verse claramente el subtema o contenido trabajado esa semana.',
-      '- Cuando un contenido sea amplio, div?delo en SUBTEMAS o secuencia progresiva por semana manteniendo coherencia y relaci?n con el tema principal.',
-      '- Cada semana debe desarrollar actividades en torno al contenido/subtema asignado a esa semana.',
-      '- Mejora sintaxis, coherencia y redacci?n formal pedag?gica en espa?ol (Bolivia).',
-      '- No inventes datos institucionales, fechas, nombres ni contenidos ajenos; puedes desglosar los contenidos seleccionados en subtemas coherentes.',
-      '- Mant?n los conectores y el sentido pedag?gico de cada momento metodol?gico.',
-      '- Devuelve el texto mejorado, claro y listo para usar.',
+      PROMPT_MAESTRO_PDC,
       '',
-      'CONTENIDOS SELECCIONADOS (base):',
-      listaContenidos || '- (sin lista detectada)'
+      '## CONTEXTO DEL DOCUMENTO ACTUAL',
+      'Mejora y completa el siguiente PDC generado por el sistema, aplicando estrictamente el prompt maestro anterior.',
+      'Mant?n los datos institucionales/fechas del documento original. No inventes datos.',
+      '',
+      '## CONTENIDOS SELECCIONADOS (base)',
+      listaContenidos || '- (sin lista detectada)',
+      '',
+      '## FORMATO DE SALIDA',
+      'Devuelve el PDC mejorado en texto claro y estructurado (manteniendo secciones/semanas/momentos/criterios), listo para copiar.'
     ].join('\n');
     try {
       const mejorado = await this.gemini.mejorarTexto(textoPlano, instruccion);
