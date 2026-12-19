@@ -5,8 +5,10 @@ import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 const KEY_STORAGE = 'gemini_api_key';
 const MODEL_STORAGE = 'gemini_model';
 const API_VERSION_STORAGE = 'gemini_api_version';
+const MEMORY_STORAGE = 'gemini_style_memory';
 const DEFAULT_MODEL = 'gemini-flash-latest';
 const DEFAULT_API_VERSION = 'v1beta';
+const MAX_MEMORY_ITEMS = 8;
 
 @Injectable({ providedIn: 'root' })
 export class GeminiService {
@@ -16,6 +18,7 @@ export class GeminiService {
   readonly cargando = signal(false);
   readonly error = signal('');
   readonly tieneApiKey = signal<boolean>(!!this.apiKey().trim());
+  readonly memoria = signal<string[]>(this.cargarMemoria());
 
   guardarConfig(key: string, model: string, apiVersion: string): void {
     const limpia = key.trim();
@@ -37,11 +40,28 @@ export class GeminiService {
     this.guardarConfig(key, this.model(), this.apiVersion());
   }
 
+  guardarAprendizaje(nota: string): void {
+    const limpia = nota.trim();
+    if (!limpia) return;
+    const actual = [limpia, ...this.memoria().filter((m) => m !== limpia)].slice(0, MAX_MEMORY_ITEMS);
+    this.memoria.set(actual);
+    localStorage.setItem(MEMORY_STORAGE, JSON.stringify(actual));
+  }
+
+  limpiarMemoria(): void {
+    this.memoria.set([]);
+    localStorage.removeItem(MEMORY_STORAGE);
+  }
+
   async mejorarTexto(texto: string, instruccion: string): Promise<string> {
     this.cargando.set(true);
     this.error.set('');
     try {
-      const prompt = `${instruccion}\n\nTEXTO:\n${texto}`;
+      const memoria = this.memoria();
+      const bloqueMemoria = memoria.length
+        ? `\n\nREGLAS APRENDIDAS / PREFERENCIAS DE ESTILO (apl?calas siempre):\n- ${memoria.join('\n- ')}`
+        : '';
+      const prompt = `${instruccion}${bloqueMemoria}\n\nTEXTO:\n${texto}`;
       const key = this.apiKey().trim();
       const out = key ? await this.llamarConApiKey(prompt, key) : await this.llamarConFirebaseAI(prompt);
       if (!out) throw new Error('Gemini no devolvi? texto.');
@@ -64,7 +84,7 @@ export class GeminiService {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
+        generationConfig: { temperature: 0.4, maxOutputTokens: 4096 },
       }),
     });
     if (!resp.ok) {
@@ -81,5 +101,15 @@ export class GeminiService {
     const model = getGenerativeModel(ai, { model: modelName });
     const result = await model.generateContent(prompt);
     return result.response.text();
+  }
+
+  private cargarMemoria(): string[] {
+    try {
+      const raw = localStorage.getItem(MEMORY_STORAGE);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string').slice(0, MAX_MEMORY_ITEMS) : [];
+    } catch {
+      return [];
+    }
   }
 }

@@ -291,6 +291,29 @@
           </div>
         </div>
         <small class="text-muted">La clave y configuraci?n se guardan solo en este navegador (localStorage). Puedes usar cualquier modelo/version compatible (ej. gemini-flash-latest, gemini-2.5-flash, gemini-1.5-pro, etc.).</small>
+
+        <hr class="my-3" />
+        <div>
+          <h3 class="h6 mb-1">Aprendizaje de sintaxis (mejora continua)</h3>
+          <p class="text-muted small mb-2">Guarda reglas o correcciones. La IA las aplicar? en las pr?ximas mejoras. Reglas guardadas: <strong>{{ gemini.memoria().length }}</strong></p>
+          <div class="d-flex flex-wrap gap-2 align-items-end">
+            <div style="min-width:280px;flex:1;">
+              <label class="form-label small mb-1" for="notaIa">Regla/correcci?n para que la IA aprenda</label>
+              <input id="notaIa" type="text" class="form-control" [value]="notaAprendizajeInput()"
+                (input)="notaAprendizajeInput.set($any($event.target).value)"
+                placeholder="Ej.: Usar lenguaje m?s formal; dividir contenidos amplios en subtemas por semana" />
+            </div>
+            <button type="button" class="btn btn-outline-secondary" (click)="guardarAprendizajeIa()">Guardar regla</button>
+            <button type="button" class="btn btn-outline-danger" (click)="limpiarAprendizajeIa()">Limpiar memoria</button>
+          </div>
+          @if (gemini.memoria().length) {
+            <ul class="small text-muted mt-2 mb-0 ps-3">
+              @for (regla of gemini.memoria(); track regla) {
+                <li>{{ regla }}</li>
+              }
+            </ul>
+          }
+        </div>
       </div>
     </section>
 

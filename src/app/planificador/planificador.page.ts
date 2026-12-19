@@ -40,6 +40,7 @@ export class PlanificadorPage implements OnInit {
   protected readonly geminiKeyInput = signal('');
   protected readonly geminiModelInput = signal(this.gemini.model());
   protected readonly geminiVersionInput = signal(this.gemini.apiVersion());
+  protected readonly notaAprendizajeInput = signal('');
 
   protected readonly cargando = signal(true);
   protected readonly trimestre = signal('1');
@@ -328,6 +329,22 @@ export class PlanificadorPage implements OnInit {
       : `Configuraci?n guardada. Sin API key (se intentar? Firebase AI). Modelo: ${this.gemini.model()}.`);
   }
 
+  protected guardarAprendizajeIa(): void {
+    const nota = this.notaAprendizajeInput().trim();
+    if (!nota) {
+      this.avisos.error('Escribe una regla o correcci?n para que la IA la aprenda.');
+      return;
+    }
+    this.gemini.guardarAprendizaje(nota);
+    this.notaAprendizajeInput.set('');
+    this.avisos.ok('Regla guardada. La IA la aplicar? en las pr?ximas mejoras.');
+  }
+
+  protected limpiarAprendizajeIa(): void {
+    this.gemini.limpiarMemoria();
+    this.avisos.ok('Memoria de aprendizaje de IA limpiada.');
+  }
+
   protected async mejorarConGemini(): Promise<void> {
     const html = this.resultado();
     if (!html) {
@@ -335,7 +352,18 @@ export class PlanificadorPage implements OnInit {
       return;
     }
     const textoPlano = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 12000);
-    const instruccion = 'Mejora la redacci?n pedag?gica del siguiente PDC boliviano. Mant?n la estructura (Pr?ctica, Teor?a, Valoraci?n, Producci?n, SER/SABER/HACER), respeta el contenido seleccionado de cada semana y no inventes datos. Devuelve el texto mejorado en espa?ol claro y formal.';
+    const instruccion = [
+      'Eres un asistente pedag?gico experto en el curr?culo boliviano (PDC). Mejora la redacci?n del siguiente PDC.',
+      'REGLAS OBLIGATORIAS:',
+      '- Respeta la estructura: Pr?ctica, Teor?a, Valoraci?n, Producci?n y las dimensiones SER/SABER/HACER/DECIDIR.',
+      '- Los temas/contenidos seleccionados deben caber y distribuirse dentro de las 4 semanas del PDC (no dejes semanas vac?as ni sobrecargues una sola).',
+      '- Cuando un contenido sea amplio, div?delo en SUBTEMAS o secuencia progresiva por semana (Semana 1, 2, 3, 4) manteniendo coherencia.',
+      '- Cada semana debe desarrollar actividades en torno al contenido/subtema asignado a esa semana.',
+      '- Mejora sintaxis, coherencia y redacci?n formal pedag?gica en espa?ol (Bolivia).',
+      '- No inventes datos institucionales, fechas, nombres ni contenidos que no est?n en el texto fuente.',
+      '- Mant?n los conectores y el sentido pedag?gico de cada momento metodol?gico.',
+      '- Devuelve el texto mejorado, claro y listo para usar.'
+    ].join('\n');
     try {
       const mejorado = await this.gemini.mejorarTexto(textoPlano, instruccion);
       // Mostrar como texto mejorado en un bloque simple dentro del resultado
