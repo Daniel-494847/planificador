@@ -1,58 +1,43 @@
-{
-  "$schema": "./frontend/node_modules/@angular/cli/lib/config/schema.json",
+﻿{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
   "cli": {
     "packageManager": "npm",
-    "analytics": "9c4bf60f-3de4-4438-83ad-afc52b0e7947"
+    "analytics": false
   },
   "newProjectRoot": "projects",
   "projects": {
-    "frontend": {
+    "planificador": {
       "projectType": "application",
       "schematics": {
-        "@schematics/angular:class": {
-          "skipTests": true
-        },
-        "@schematics/angular:component": {
-          "skipTests": true
-        },
-        "@schematics/angular:directive": {
-          "skipTests": true
-        },
-        "@schematics/angular:guard": {
-          "skipTests": true
-        },
-        "@schematics/angular:interceptor": {
-          "skipTests": true
-        },
-        "@schematics/angular:pipe": {
-          "skipTests": true
-        },
-        "@schematics/angular:resolver": {
-          "skipTests": true
-        },
-        "@schematics/angular:service": {
-          "skipTests": true
-        }
+        "@schematics/angular:class": { "skipTests": true },
+        "@schematics/angular:component": { "skipTests": true },
+        "@schematics/angular:directive": { "skipTests": true },
+        "@schematics/angular:guard": { "skipTests": true },
+        "@schematics/angular:interceptor": { "skipTests": true },
+        "@schematics/angular:pipe": { "skipTests": true },
+        "@schematics/angular:resolver": { "skipTests": true },
+        "@schematics/angular:service": { "skipTests": true }
       },
-      "root": "frontend",
-      "sourceRoot": "frontend/src",
+      "root": "",
+      "sourceRoot": "src",
       "prefix": "app",
       "architect": {
         "build": {
           "builder": "@angular/build:application",
           "options": {
-            "browser": "frontend/src/main.ts",
-            "tsConfig": "frontend/tsconfig.app.json",
+            "outputPath": "dist/planificador",
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.app.json",
             "assets": [
               {
                 "glob": "**/*",
-                "input": "frontend/public"
+                "input": "public"
               }
             ],
             "styles": [
               "node_modules/bootstrap/dist/css/bootstrap.min.css",
-              "frontend/src/styles.css"
+              "src/styles.css"
             ]
           },
           "configurations": {
@@ -83,16 +68,13 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "frontend:build:production"
+              "buildTarget": "planificador:build:production"
             },
             "development": {
-              "buildTarget": "frontend:build:development"
+              "buildTarget": "planificador:build:development"
             }
           },
-          "defaultConfiguration": "development",
-          "options": {
-            "proxyConfig": "frontend/proxy.conf.json"
-          }
+          "defaultConfiguration": "development"
         }
       }
     }

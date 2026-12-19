@@ -2,24 +2,14 @@
   "name": "generador-pdc",
   "version": "2.0.0",
   "private": true,
-  "workspaces": [
-    "frontend"
-  ],
   "description": "Generador de Planes de Desarrollo Curricular (PDC) para educación primaria. Funciona en el navegador, sin servidor de IA y sin conexión.",
   "scripts": {
-    "test": "node tests/e2e.cjs",
-    "serve": "python servidor.py 5000",
-    "backend": "python backend/app.py",
     "ng": "ng",
-    "start": "ng serve --proxy-config frontend/proxy.conf.json -o",
+    "start": "ng serve -o",
     "build": "ng build",
     "watch": "ng build --watch --configuration development"
   },
-  "devDependencies": {
-    "dictionary-es": "^4.0.0",
-    "nspell": "^2.1.5",
-    "playwright-core": "^1.66.0"
-  },
+  "devDependencies": {},
   "dependencies": {
     "bootstrap": "^5.3.9"
   },

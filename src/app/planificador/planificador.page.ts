@@ -138,6 +138,10 @@ export class PlanificadorPage implements OnInit {
   }
 
   protected imprimir(): void {
+    if (!this.resultado()) {
+      this.avisos.error('Genera un PDC antes de imprimir.');
+      return;
+    }
     window.print();
   }
 
@@ -175,6 +179,7 @@ export class PlanificadorPage implements OnInit {
     this.resultado.set(resultado.html);
     this.problemasSintaxis.set(resultado.problemas);
     this.avisos.ok('PDC generado correctamente.');
+    setTimeout(() => document.getElementById('resultado')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }
 
   /** Une los contenidos marcados con los temas personalizados del trimestre. */
@@ -232,6 +237,10 @@ export class PlanificadorPage implements OnInit {
   }
 
   protected descargar(): void {
+    if (!this.resultado()) {
+      this.avisos.error('Genera un PDC antes de descargar.');
+      return;
+    }
     const datos = this.formulario.getRawValue();
     this.exportar.descargarDocx(this.resultado(), {
       numero: datos.numeroPDC,
