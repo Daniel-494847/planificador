@@ -20,3 +20,5 @@ chunk-*.js
 main-*.js
 styles-*.css
 
+
+.firebase/
