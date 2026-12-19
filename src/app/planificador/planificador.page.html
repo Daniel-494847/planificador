@@ -278,7 +278,7 @@
           <div class="col-12 col-md-3">
             <label class="form-label small mb-1" for="geminiModel">Modelo (cualquier versi?n)</label>
             <input id="geminiModel" type="text" class="form-control" [value]="geminiModelInput()"
-              (input)="geminiModelInput.set($any($event.target).value)" placeholder="ej. gemini-2.0-flash / gemini-1.5-pro" />
+              (input)="geminiModelInput.set($any($event.target).value)" placeholder="ej. gemini-flash-latest / gemini-2.5-flash" />
           </div>
           <div class="col-12 col-md-2">
             <label class="form-label small mb-1" for="geminiVersion">Versi?n API</label>
@@ -290,7 +290,7 @@
             <a class="btn btn-link btn-sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Obtener API key</a>
           </div>
         </div>
-        <small class="text-muted">La clave y configuraci?n se guardan solo en este navegador (localStorage). Puedes usar cualquier modelo/version compatible (ej. gemini-1.5-flash, gemini-1.5-pro, gemini-2.0-flash, etc.).</small>
+        <small class="text-muted">La clave y configuraci?n se guardan solo en este navegador (localStorage). Puedes usar cualquier modelo/version compatible (ej. gemini-flash-latest, gemini-2.5-flash, gemini-1.5-pro, etc.).</small>
       </div>
     </section>
 

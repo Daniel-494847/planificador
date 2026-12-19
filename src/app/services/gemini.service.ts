@@ -5,7 +5,7 @@ import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 const KEY_STORAGE = 'gemini_api_key';
 const MODEL_STORAGE = 'gemini_model';
 const API_VERSION_STORAGE = 'gemini_api_version';
-const DEFAULT_MODEL = 'gemini-2.0-flash';
+const DEFAULT_MODEL = 'gemini-flash-latest';
 const DEFAULT_API_VERSION = 'v1beta';
 
 @Injectable({ providedIn: 'root' })
