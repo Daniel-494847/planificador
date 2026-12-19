@@ -208,27 +208,6 @@ export class StorageService {
     return this.datosDelCurso(curso).pat[trimestre];
   }
 
-  guardarPat(curso: string, pat: Record<string, Record<string, string[]>>): void {
-    this.actualizarCurso(curso, (datos) => {
-      const patActualizado = { ...datos.pat };
-      const seleccionados = { ...datos.seleccionados };
-
-      for (const [trim, areas] of Object.entries(pat)) {
-        patActualizado[trim] = areas;
-        const seleccionadosTrim = seleccionados[trim] ?? {};
-        const seleccionTrimActualizado: Record<string, string[]> = {};
-        for (const [area, temas] of Object.entries(seleccionadosTrim)) {
-          const temasVigentes = temas.filter((tema) => areas[area]?.includes(tema));
-          if (temasVigentes.length) seleccionTrimActualizado[area] = temasVigentes;
-        }
-        seleccionados[trim] = seleccionTrimActualizado;
-      }
-
-      return { ...datos, pat: patActualizado, seleccionados };
-    });
-    void this.guardar();
-  }
-
   guardarSeleccion(curso: string, trim: string, seleccionados: Record<string, string[]>): void {
     if (!trim) return;
     const mapa: Record<string, string[]> = {};

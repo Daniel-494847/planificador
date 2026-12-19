@@ -1,69 +1,66 @@
-import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ImporterService, type TemaImportado, type ResumenImportacion } from '../services/importer.service';
+import { Component, EventEmitter, Input, Output, computed, inject, signal } from '@angular/core';
+import { ImporterService, type TemaImportado } from '../services/importer.service';
 import { StorageService } from '../services/storage.service';
-import { AREAS_META, AREAS_NOMBRES, nombreAreaEstandar } from '../data/pat.data';
+import { AREAS_META, nombreAreaEstandar } from '../data/pat.data';
 import { AvisoService } from '../../shared/aviso.service';
-import type { CamposFormulario } from '../../core/models';
 
-/**
- * Importación de un plan anual (.docx, .pdf, .txt, .md o .csv):
- * extrae los temas, los clasifica por área y los agrega como temas
- * personalizados. Nada sale del equipo.
- */
+interface TemaAgrupado {
+  indice: number;
+  tema: TemaImportado;
+}
+
+interface AreaAgrupada {
+  nombre: string;
+  temas: TemaAgrupado[];
+}
+
+interface TrimestreAgrupado {
+  numero: string;
+  areas: AreaAgrupada[];
+}
+
 @Component({
   selector: 'app-importar',
   standalone: true,
-  imports: [CommonModule],
   templateUrl: './importar.component.html',
-  styleUrl: './importar.component.css',
 })
 export class ImportarComponent {
   private readonly importer = inject(ImporterService);
   private readonly storage = inject(StorageService);
   private readonly avisos = inject(AvisoService);
 
-  /** Trimestre seleccionado en el formulario (por defecto de la importación). */
   @Input() trimestre = '';
   @Input() curso = '5';
-
-  /** Se emite cuando los temas o los datos del documento cambiaron. */
   @Output() actualizado = new EventEmitter<void>();
 
   protected readonly temas = signal<TemaImportado[]>([]);
-  protected readonly plantillaDatos = signal<Partial<CamposFormulario> | null>(null);
-  protected readonly resumen = signal<ResumenImportacion | null>(null);
   protected readonly mensaje = signal<{ texto: string; tipo: 'info' | 'ok' | 'error' } | null>(null);
   protected readonly importando = signal(false);
-  protected readonly areas = AREAS_NOMBRES;
 
-  protected get conTrimestre(): boolean {
-    return !!this.plantillaDatos();
-  }
+  protected readonly gruposPorTrimestre = computed<TrimestreAgrupado[]>(() => {
+    const grupos = new Map<string, Map<string, TemaAgrupado[]>>();
 
-  /** Etiqueta de confianza de la clasificación (Alta / Revisar / Baja). */
-  protected nivel(confianza: number): { etiqueta: string; clase: string } {
-    return this.importer.nivelDe(confianza);
-  }
+    this.temas().forEach((tema, indice) => {
+      const trimestre = tema.trimestre || this.trimestre || '1';
+      const area = tema.area || 'Sin clasificar';
+      let areas = grupos.get(trimestre);
+      if (!areas) {
+        areas = new Map<string, TemaAgrupado[]>();
+        grupos.set(trimestre, areas);
+      }
 
-  /** Porcentaje redondeado de confianza. */
-  protected porcentaje(confianza: number): number {
-    return Math.round(confianza * 100);
-  }
+      const lista = areas.get(area) ?? [];
+      lista.push({ indice, tema });
+      areas.set(area, lista);
+    });
 
-  protected get resumenTexto(): string {
-    const incluidos = this.temas().filter((tema) => tema.incluir);
-    const sinArea = incluidos.filter((tema) => !tema.area || tema.area === 'Sin clasificar');
-    const trimestres = Array.from(
-      new Set(incluidos.map((tema) => tema.trimestre).filter(Boolean))
-    ).sort();
-    return (
-      incluidos.length +
-      ' tema(s) seleccionado(s)' +
-      (trimestres.length ? ' · trimestre ' + trimestres.join(', ') : '') +
-      (sinArea.length ? ' · ' + sinArea.length + ' sin área (se omitirán)' : '')
-    );
-  }
+    return Array.from(grupos, ([numero, areas]) => ({
+      numero,
+      areas: Array.from(areas, ([nombre, temas]) => ({ nombre, temas })).sort((a, b) =>
+        a.nombre.localeCompare(b.nombre, 'es')
+      ),
+    })).sort((a, b) => Number(a.numero) - Number(b.numero));
+  });
 
   protected async analizar(evento: Event): Promise<void> {
     const input = evento.target as HTMLInputElement;
@@ -75,29 +72,24 @@ export class ImportarComponent {
 
     this.importando.set(true);
     this.temas.set([]);
-    this.plantillaDatos.set(null);
-    this.resumen.set(null);
-    this.mensaje.set({ texto: 'Leyendo y clasificando el plan anual…', tipo: 'info' });
+    this.mensaje.set({ texto: 'Leyendo el plan anual…', tipo: 'info' });
 
     try {
       const resultado = await this.importer.importarPlan(archivo, this.trimestre);
-      this.temas.set(resultado.temas);
-      this.plantillaDatos.set(resultado.plantillaDatos);
-      this.resumen.set(resultado.resumen);
+      this.temas.set(
+        resultado.temas.map((tema) => ({
+          ...tema,
+          trimestre: tema.trimestre || this.trimestre || '1',
+        }))
+      );
       this.mensaje.set({
-        texto:
-          'Se encontraron ' +
-          resultado.resumen.total +
-          ' temas. Clasificados: ' +
-          resultado.resumen.clasificados +
-          '. Para revisar: ' +
-          resultado.resumen.dudosos +
-          '.',
+        texto: 'Temas organizados por trimestre y área. Revisa la lista antes de agregarlos.',
         tipo: 'ok',
       });
     } catch (error) {
-      this.mensaje.set({ texto: mensajeDe(error), tipo: 'error' });
-      this.avisos.error(mensajeDe(error));
+      const texto = mensajeDe(error);
+      this.mensaje.set({ texto, tipo: 'error' });
+      this.avisos.error(texto);
     } finally {
       this.importando.set(false);
       input.value = '';
@@ -110,19 +102,6 @@ export class ImportarComponent {
     );
   }
 
-  protected cambiarArea(indice: number, area: string): void {
-    this.temas.update((lista) =>
-      lista.map((tema, i) => (i === indice ? { ...tema, area } : tema))
-    );
-  }
-
-  protected cambiarTrimestre(indice: number, trimestre: string): void {
-    this.temas.update((lista) =>
-      lista.map((tema, i) => (i === indice ? { ...tema, trimestre } : tema))
-    );
-  }
-
-  /** Agrega los temas revisados y los datos de la plantilla al proyecto. */
   protected aplicar(): void {
     const incluidos = this.temas().filter(
       (tema) => tema.incluir && tema.area && tema.area !== 'Sin clasificar'
@@ -132,85 +111,44 @@ export class ImportarComponent {
       return;
     }
 
-    const plantilla = this.plantillaDatos();
-    const trimSeleccionado = this.trimestre;
-    if (!plantilla && !trimSeleccionado) {
-      this.avisos.error('Selecciona el trimestre antes de agregar los temas.');
+    let agregados = 0;
+    const trimestres = new Set<string>();
+
+    for (const tema of incluidos) {
+      const trimestre = ['1', '2', '3'].includes(tema.trimestre)
+        ? tema.trimestre
+        : this.trimestre;
+      const area = nombreAreaEstandar(tema.area);
+      if (!trimestre || !AREAS_META[area]) continue;
+
+      if (this.storage.agregarTemaManual(this.curso, trimestre, area, tema.texto, tema.semana)) {
+        agregados++;
+      }
+      trimestres.add(trimestre);
+    }
+
+    if (!trimestres.size) {
+      this.avisos.error('No se pudieron agregar los temas seleccionados.');
       return;
     }
 
-    // 1) Datos del documento de la plantilla (curso + paralelo se combinan).
-    let datosAplicados = 0;
-    if (plantilla) datosAplicados = this.aplicarDatosPlantilla(plantilla);
-
-    // 2) Cada tema entra en el trimestre indicado en la plantilla.
-    let agregados = 0;
-    const trimestres = new Set<string>();
-    for (const tema of incluidos) {
-      const trim = ['1', '2', '3'].includes(tema.trimestre)
-        ? tema.trimestre
-        : trimSeleccionado;
-      if (!trim) continue;
-      const area = nombreAreaEstandar(tema.area);
-      if (!AREAS_META[area]) continue;
-      if (this.storage.agregarTemaManual(this.curso, trim, area, tema.texto, tema.semana || 0)) {
-        agregados++;
-      }
-      trimestres.add(trim);
-    }
-
-    const trimFinal = trimestres.size
-      ? Array.from(trimestres).sort()[0]
-      : trimSeleccionado;
-    if (trimFinal) {
-      this.storage.aplicarDatosPlantilla({ trimestre: trimFinal });
-      this.trimestre = trimFinal;
-    }
-
-    let mensaje = agregados + ' tema(s) agregado(s) a los contenidos personalizados.';
-    if (trimestres.size > 1) {
-      mensaje += ' Trimestres: ' + Array.from(trimestres).sort().join(', ') + '.';
-    }
-    if (datosAplicados) mensaje += ' Datos del documento aplicados (' + datosAplicados + ').';
+    const trimestreInicial = Array.from(trimestres).sort()[0];
+    this.storage.aplicarDatosPlantilla({ trimestre: trimestreInicial });
+    this.trimestre = trimestreInicial;
 
     this.cancelar();
-    this.avisos.ok(mensaje);
+    this.avisos.ok(
+      `${agregados} tema(s) nuevo(s) agregado(s) a los contenidos personalizados.`
+    );
     this.actualizado.emit();
   }
 
   protected cancelar(): void {
     this.temas.set([]);
-    this.plantillaDatos.set(null);
-    this.resumen.set(null);
     this.mensaje.set(null);
-  }
-
-  private aplicarDatosPlantilla(datos: Partial<CamposFormulario>): number {
-    const campos: Partial<CamposFormulario> = {};
-    const permitidos = ['unidadEducativa', 'distrito', 'gestion', 'docente', 'proyectoSP', 'curso'];
-    for (const clave of permitidos) {
-      const valor = datos[clave];
-      if (typeof valor === 'string' && valor.trim()) campos[clave] = valor.trim();
-    }
-
-    // Curso y paralelo se combinan: "Quinto" + "B" = "Quinto B".
-    const paralelo = String(datos['paralelo'] || '').trim();
-    const cursoActual = String(this.storage.estado().datos['curso'] || '').trim();
-    const curso = String(datos['curso'] || '').trim();
-    let cursoFinal = curso || cursoActual;
-    if (paralelo && cursoFinal) {
-      const escapado = paralelo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (!new RegExp('\\b' + escapado + '\\b', 'i').test(cursoFinal)) {
-        cursoFinal = cursoFinal + ' ' + paralelo;
-      }
-    }
-    if (cursoFinal) campos['curso'] = cursoFinal;
-
-    return this.storage.aplicarDatosPlantilla(campos);
   }
 }
 
 function mensajeDe(error: unknown): string {
-  const posible = error as { message?: string };
-  return posible?.message || 'No se pudo leer el archivo.';
+  return error instanceof Error ? error.message : 'No se pudo leer el archivo.';
 }

@@ -122,7 +122,7 @@ function crearZipSinCompresion(archivos: ArchivoZip[]): Blob {
 function construirHtmlWord(contenidoHtml: string, meta: DocxMeta = {}): string {
     const numero = escaparHTML(meta.numero || '4');
     const mes = escaparHTML(meta.mes || 'Mayo');
-    const gestion = escaparHTML(meta.gestion || '2026');
+    const gestion = escaparHTML(meta.gestion || '2027');
 
     return `<!DOCTYPE html>
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
@@ -155,7 +155,7 @@ ${contenidoHtml}
 function crearDocxDesdeHtml(contenidoHtml: string, meta: DocxMeta = {}): Blob {
     const html = construirHtmlWord(contenidoHtml, meta);
     const ahora = new Date().toISOString();
-    const titulo = escaparHTML('PDC ' + (meta.numero || '4') + ' - ' + (meta.mes || 'Mayo') + ' ' + (meta.gestion || '2026'));
+    const titulo = escaparHTML('PDC ' + (meta.numero || '4') + ' - ' + (meta.mes || 'Mayo') + ' ' + (meta.gestion || '2027'));
 
     const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -236,7 +236,7 @@ export class ExportService {
             const a = document.createElement('a');
             const nombre = 'PDC_' + limpiarNombreArchivo(meta.numero || '4') + '_' +
                 limpiarNombreArchivo(meta.mes || 'Mayo') + '_' +
-                limpiarNombreArchivo(meta.gestion || '2026') + '_' +
+                limpiarNombreArchivo(meta.gestion || '2027') + '_' +
                 limpiarNombreArchivo(meta.curso || '') + '_' +
                 limpiarNombreArchivo(meta.unidad || '') + '.docx';
             a.href = url;

@@ -145,7 +145,10 @@ Formato deseado:
 ## Contexto del generador de este proyecto
 
 - La aplicación web actual genera PDC para Primaria Comunitaria Vocacional, con cursos de Primero a Sexto. Inicial y Secundaria aún no están implementados en la aplicación.
-- Quinto tiene contenidos PAT precargados; para otros cursos se requiere cargar los temas oficiales en CSV.
-- La aplicación genera cuatro semanas, exporta a `.docx` e imprime/guarda como PDF. Su interfaz permite cargar y descargar PAT en CSV.
+- Quinto tiene contenidos PAT precargados; los demás cursos requieren incorporar sus contenidos oficiales en los módulos de datos correspondientes.
+- La aplicación genera cuatro semanas, exporta a `.docx` e imprime/guarda como PDF. No ofrece controles específicos para cargar o descargar PAT en CSV.
+- Los PAT importados con versiones anteriores pueden seguir presentes en el almacenamiento local por compatibilidad; no hay controles dedicados para reemplazarlos ni descargarlos.
+- El importador de planes anuales admite `.docx`, `.pdf`, `.txt`, `.md` y `.csv`; muestra únicamente temas agrupados por trimestre y área, sin aplicar datos referenciales del archivo.
+- El botón principal genera el PDC directamente con IA. Los datos personales e institucionales se completan localmente y no se envían en la solicitud a Gemini. Si la IA falla, la aplicación muestra el error en vez de presentar un PDC local como resultado.
 - El contenido curricular proporcionado por el docente prevalece. No inventar los PAT que no estén cargados.
 - La configuración de periodos del generador web se toma de metadatos por área; puede diferir del valor predeterminado de cinco periodos de este skill. Sigue la plantilla oficial o la instrucción explícita del usuario y verifica esa diferencia antes de presentar la salida como compatible con la aplicación.

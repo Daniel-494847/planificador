@@ -156,24 +156,11 @@
             <p class="text-muted small mb-0">
               Marque los contenidos que desea incluir. Se generará una tabla completa por cada
               área seleccionada, con 4 semanas, momentos metodológicos e indicadores. El PAT se
-              conserva por curso y trimestre; puedes cargarlo o descargarlo en CSV.
+              conserva por curso y trimestre.
             </p>
           </div>
           <div class="d-flex flex-wrap align-items-center gap-2">
             <span class="badge text-bg-primary">{{ resumenContenidos() }}</span>
-            <label class="btn btn-outline-primary btn-sm mb-0" [class.disabled]="importandoPat()">
-              {{ importandoPat() ? 'Cargando PAT…' : 'Cargar PAT (CSV)' }}
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                hidden
-                [disabled]="importandoPat()"
-                (change)="importarPAT($event)"
-              />
-            </label>
-            <button type="button" class="btn btn-outline-success btn-sm" (click)="descargarPAT()">
-              Descargar PAT (CSV)
-            </button>
           </div>
         </div>
 
@@ -181,8 +168,8 @@
           @if (!areas().length) {
             <div class="col-12">
               <div class="alert alert-info mb-0" role="status">
-                No hay temas PAT cargados para {{ encabezado().curso }} en el trimestre
-                seleccionado. Carga el PAT de este curso en CSV.
+                No hay contenidos PAT configurados para {{ encabezado().curso }} en el trimestre
+                seleccionado.
               </div>
             </div>
           }
@@ -286,7 +273,7 @@
     <!-- ============ ACCIONES ============ -->
     <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
       <button type="button" class="btn btn-primary px-4" (click)="generarPDC()" [disabled]="gemini.cargando()">
-        {{ gemini.cargando() ? 'Generando con IA...' : 'Generar PDC' }}
+        {{ gemini.cargando() ? 'Generando con IA...' : 'Generar PDC con IA' }}
       </button>
       <button type="button" class="btn btn-secondary" (click)="limpiar()">Limpiar</button>
       <button type="button" class="btn btn-outline-secondary" (click)="exportarProyecto()">
@@ -330,7 +317,14 @@
             <a class="btn btn-link btn-sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Obtener API key</a>
           </div>
         </div>
-        <small class="text-muted">La clave y configuraci?n se guardan solo en este navegador (localStorage). Puedes usar cualquier modelo/version compatible (ej. gemini-flash-latest, gemini-2.5-flash, gemini-1.5-pro, etc.).</small>
+        <small class="text-muted d-block">
+          La clave y configuración se guardan solo en este navegador. La IA recibe el nivel, trimestre,
+          tipo de adaptación y contenidos; los datos institucionales, personales y el PSP se completan
+          localmente. Evita incluir datos personales en temas personalizados.
+        </small>
+        <small class="text-muted">
+          Puedes usar cualquier modelo compatible, por ejemplo gemini-flash-latest o gemini-2.5-flash.
+        </small>
 
       </div>
     </section>
@@ -340,11 +334,8 @@
       <section class="card mb-4 resultado">
         <div class="card-body">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <h2 class="card-title h5 text-primary mb-0">PDC generado</h2>
+            <h2 class="card-title h5 text-primary mb-0">PDC generado directamente con IA</h2>
             <div class="d-flex gap-2 flex-wrap">
-              <button type="button" class="btn btn-primary" (click)="mejorarConGemini()" [disabled]="gemini.cargando()" [disabled]="gemini.cargando()">
-                {{ gemini.cargando() ? 'Mejorando con IA?' : 'Mejorar con IA (Gemini)' }}
-              </button>
               <button type="button" class="btn btn-success" (click)="imprimir()">
                 Imprimir / Guardar PDF
               </button>

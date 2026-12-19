@@ -58,18 +58,19 @@ export class GeminiService {
     localStorage.removeItem(MEMORY_STORAGE);
   }
 
-  async mejorarTexto(texto: string, instruccion: string): Promise<string> {
+  async generarTexto(instruccion: string, datos: unknown): Promise<string> {
     this.cargando.set(true);
     this.error.set('');
     try {
       const memoria = this.memoria();
       const bloqueMemoria = memoria.length
-        ? `\n\nREGLAS APRENDIDAS / PREFERENCIAS DE ESTILO (apl?calas siempre):\n- ${memoria.join('\n- ')}`
+        ? `\n\nREGLAS APRENDIDAS / PREFERENCIAS DE ESTILO (aplícalas siempre):\n- ${memoria.join('\n- ')}`
         : '';
-      const prompt = `${instruccion}${bloqueMemoria}\n\nTEXTO:\n${texto}`;
+      const contexto = typeof datos === 'string' ? datos : JSON.stringify(datos, null, 2);
+      const prompt = `${instruccion}${bloqueMemoria}\n\nDATOS PARA GENERAR EL PDC:\n${contexto}`;
       const key = this.apiKey().trim();
       const out = key ? await this.llamarConApiKey(prompt, key) : await this.llamarConFirebaseAI(prompt);
-      if (!out) throw new Error('Gemini no devolvi? texto.');
+      if (!out) throw new Error('Gemini no devolvió texto.');
       return out.trim();
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Error al conectar con Gemini.';

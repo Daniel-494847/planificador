@@ -2,8 +2,8 @@
   <div class="card-body">
     <h2 class="card-title h5 text-primary mb-1">Importar plan anual</h2>
     <p class="text-muted small">
-      Sube un archivo .docx, .pdf, .txt, .md o .csv con los temas del plan anual. El archivo se
-      lee en tu equipo y se clasifica por área (máximo 12 MB).
+      Selecciona un archivo .docx, .pdf, .txt, .md o .csv. Se extraerán los temas y se mostrarán
+      agrupados por trimestre y área de saberes y conocimientos.
     </p>
 
     <div class="d-flex flex-wrap align-items-center gap-2">
@@ -22,12 +22,6 @@
           (change)="analizar($event)"
         />
       </label>
-
-      @if (temas().length) {
-<button type="button" class="btn btn-outline-danger" (click)="cancelar()">
-          Cancelar
-        </button>
-      }
     </div>
 
     @if (mensaje(); as aviso) {
@@ -36,81 +30,54 @@
         [class.alert-info]="aviso.tipo === 'info'"
         [class.alert-success]="aviso.tipo === 'ok'"
         [class.alert-danger]="aviso.tipo === 'error'"
-        role="alert"
+        role="status"
       >
         {{ aviso.texto }}
       </div>
     }
 
     @if (temas().length) {
-      <div class="table-responsive mt-3">
-        <table class="table table-sm align-middle import-table mb-0">
-          <thead>
-            <tr>
-              <th class="col-incluir">Incluir</th>
-              @if (conTrimestre) {
-                <th class="col-trimestre">Trimestre</th>
-              }
-              <th>Tema detectado</th>
-              <th class="col-area">Área</th>
-              <th class="col-confianza">Confianza</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (tema of temas(); track $index; let indice = $index) {
-              <tr>
-                <td>
-                  <input
-                    class="form-check-input"
-                    type="checkbox"
-                    [checked]="tema.incluir"
-                    [attr.aria-label]="'Incluir tema ' + (indice + 1)"
-                    (change)="alternarIncluir(indice, $any($event.target).checked)"
-                  />
-                </td>
-                @if (conTrimestre) {
-                  <td>
-                    <select
-                      class="form-select form-select-sm"
-                      [value]="tema.trimestre"
-                      [attr.aria-label]="'Trimestre del tema ' + (indice + 1)"
-                      (change)="cambiarTrimestre(indice, $any($event.target).value)"
-                    >
-                      <option value="1">Trimestre 1</option>
-                      <option value="2">Trimestre 2</option>
-                      <option value="3">Trimestre 3</option>
-                    </select>
-                  </td>
-                }
-                <td class="small">{{ tema.texto }}</td>
-                <td>
-                  <select
-                    class="form-select form-select-sm"
-                    [value]="tema.area"
-                    (change)="cambiarArea(indice, $any($event.target).value)"
-                  >
-                    <option value="Sin clasificar">— Sin clasificar —</option>
-                    @for (area of areas; track area) {
-                      <option [value]="area">{{ area }}</option>
-                    }
-                  </select>
-                </td>
-                <td>
-                  <span class="badge-conf" [ngClass]="'conf-' + nivel(tema.confianza).clase">
-                    {{ nivel(tema.confianza).etiqueta }} ({{ porcentaje(tema.confianza) }}%)
-                  </span>
-                </td>
-              </tr>
+      <div class="mt-3">
+        @for (grupo of gruposPorTrimestre(); track grupo.numero) {
+          <section class="mb-4">
+            <h3 class="h6 text-primary">Trimestre {{ grupo.numero }}</h3>
+            @for (area of grupo.areas; track area.nombre) {
+              <div class="mb-3">
+                <h4 class="h6 mb-2">Área de saberes y conocimientos: {{ area.nombre }}</h4>
+                <ul class="list-group">
+                  @for (item of area.temas; track item.indice) {
+                    <li class="list-group-item py-2">
+                      <div class="form-check">
+                        <input
+                          class="form-check-input"
+                          type="checkbox"
+                          [id]="'tema-importado-' + item.indice"
+                          [checked]="item.tema.incluir"
+                          (change)="alternarIncluir(item.indice, $any($event.target).checked)"
+                        />
+                        <label
+                          class="form-check-label small"
+                          [for]="'tema-importado-' + item.indice"
+                        >
+                          {{ item.tema.texto }}
+                        </label>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              </div>
             }
-          </tbody>
-        </table>
-      </div>
+          </section>
+        }
 
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
-        <span class="small text-muted">{{ resumenTexto }}</span>
-        <button type="button" class="btn btn-success" (click)="aplicar()">
-          Agregar temas al proyecto
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-success" (click)="aplicar()">
+            Agregar temas seleccionados
+          </button>
+          <button type="button" class="btn btn-outline-secondary" (click)="cancelar()">
+            Cancelar
+          </button>
+        </div>
       </div>
     }
   </div>

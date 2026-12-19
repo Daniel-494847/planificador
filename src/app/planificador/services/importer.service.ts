@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
-import { clasificarTexto, normalizarTexto, nivelConfianza } from './classifier';
+import { clasificarTexto, normalizarTexto } from './classifier';
 import { AREAS_META, nombreAreaEstandar } from '../data/pat.data';
-import type { CamposFormulario } from '../../core/models';
 
 // ===================== IMPORTACIÓN DE PLAN ANUAL =====================
 // Lee .docx, .pdf, .txt, .md o .csv en el navegador, extrae temas candidatos
@@ -13,43 +12,24 @@ const LIMITE_TEMAS = 250;
 export interface TemaImportado {
   texto: string;
   area: string;
-  confianza: number;
   trimestre: string;
   semana: number;
   incluir: boolean;
-  curso?: string;
-  paralelo?: string;
 }
 
 export interface PlantillaLeida {
-  datos: Partial<CamposFormulario>;
   temas: {
     texto: string;
     area: string;
     trimestre: string;
     semana: number;
-    curso: string;
-    paralelo: string;
   }[];
   ejemplos: number;
   sinTrimestre: number;
 }
 
-export interface ResumenImportacion {
-  total: number;
-  clasificados: number;
-  dudosos: number;
-  trimestres: string[];
-  datosDetectados: boolean;
-  ejemplos: number;
-  sinTrimestre: number;
-  esPlantilla: boolean;
-}
-
 export interface ResultadoImportacion {
   temas: TemaImportado[];
-  plantillaDatos: Partial<CamposFormulario> | null;
-  resumen: ResumenImportacion;
 }
 
 function decodificarEntidadesXml(texto: string): string {
@@ -364,31 +344,9 @@ function convertirCsvATexto(texto: string): string {
 
 // ===================== PLANTILLA DE TEMAS POR TRIMESTRE =====================
 
-const MAPEO_DATOS_PLANTILLA: Record<string, keyof CamposFormulario> = {
-  unidadeducativa: 'unidadEducativa',
-  unidad: 'unidadEducativa',
-  distritoeducativo: 'distrito',
-  distrito: 'distrito',
-  gestion: 'gestion',
-  anogestion: 'gestion',
-  maestro: 'docente',
-  maestroa: 'docente',
-  docente: 'docente',
-  profesor: 'docente',
-  profesora: 'docente',
-  anodeescolaridadcurso: 'curso',
-  anodeescolaridad: 'curso',
-  curso: 'curso',
-  paralelo: 'paralelo',
-  proyectosocioproductivo: 'proyectoSP',
-  proyecto: 'proyectoSP',
-};
-
 const COLUMNAS_PLANTILLA: Record<string, RegExp> = {
   trimestre: /^trimestres?$/,
   area: /^areas?$/,
-  curso: /^(curso|anodeescolaridad|anodeescolaridadcurso)$/,
-  paralelo: /^paralelo$/,
   tema: /^(temas?|contenidos?|descripcion|contenidotema)$/,
   semana: /^semanas?$/,
 };
@@ -448,33 +406,6 @@ function normalizarSemanaPlantilla(valor: unknown): number {
   return 0;
 }
 
-function parsearDatosPlantilla(lineas: string[]): Partial<CamposFormulario> {
-  const datos: Partial<CamposFormulario> = {};
-  for (const linea of lineas) {
-    const celda = String(linea || '').replace(/^\uFEFF/, '').trim();
-    if (!celda) continue;
-
-    let claveTxt = '';
-    let valorTxt = '';
-    const separador = separadorDeLinea(celda);
-    if (separador) {
-      const partes = parsearCsvLine(celda, separador);
-      claveTxt = partes[0] || '';
-      valorTxt = partes.slice(1).join(separador);
-    } else {
-      const indice = celda.indexOf(':');
-      if (indice <= 0) continue;
-      claveTxt = celda.slice(0, indice);
-      valorTxt = celda.slice(indice + 1);
-    }
-
-    const campo = MAPEO_DATOS_PLANTILLA[normalizarClavePlantilla(claveTxt)];
-    const valor = String(valorTxt || '').trim().slice(0, 500);
-    if (campo && valor) datos[campo] = valor;
-  }
-  return datos;
-}
-
 /** Detecta la estructura de la plantilla; null si no tiene encabezado. */
 function parsearPlantillaTemas(texto: string, trimPorDefecto: string): PlantillaLeida | null {
   const lineas = String(texto || '').replace(/\r/g, '').split('\n');
@@ -498,7 +429,6 @@ function parsearPlantillaTemas(texto: string, trimPorDefecto: string): Plantilla
   if (indiceEncabezado === -1 || !columnas) return null;
 
   const columnasUsadas = columnas;
-  const datos = parsearDatosPlantilla(lineas.slice(0, indiceEncabezado));
   const temas: PlantillaLeida['temas'] = [];
   let ejemplos = 0;
   let sinTrimestre = 0;
@@ -532,13 +462,11 @@ function parsearPlantillaTemas(texto: string, trimPorDefecto: string): Plantilla
       area: obtener('area'),
       trimestre,
       semana: normalizarSemanaPlantilla(obtener('semana')),
-      curso: obtener('curso'),
-      paralelo: obtener('paralelo'),
     });
     if (temas.length >= LIMITE_TEMAS) break;
   }
 
-  return { datos, temas, ejemplos, sinTrimestre };
+  return { temas, ejemplos, sinTrimestre };
 }
 
 function prepararTemasImportados(
@@ -549,8 +477,6 @@ function prepararTemasImportados(
         area?: string;
         trimestre?: string;
         semana?: number;
-        curso?: string;
-        paralelo?: string;
       }
   )[]
 ): TemaImportado[] {
@@ -562,12 +488,9 @@ function prepararTemasImportados(
     return {
       texto,
       area: areaValida ? areaPrevia : clasificado.area,
-      confianza: areaValida ? 1 : clasificado.confianza,
       trimestre: (item && typeof item !== 'string' && item.trimestre) || '',
       semana: (item && typeof item !== 'string' && item.semana) || 0,
       incluir: true,
-      curso: item && typeof item !== 'string' ? item.curso || '' : '',
-      paralelo: item && typeof item !== 'string' ? item.paralelo || '' : '',
     };
   });
 }
@@ -620,28 +543,20 @@ export class ImporterService {
     const textoCrudo = await leerArchivoPlan(archivo);
     const plantilla = parsearPlantillaTemas(textoCrudo, trimSeleccionado);
 
-    const esPlantillaReal = !!(
-      plantilla &&
-      (plantilla.temas.length || plantilla.ejemplos || Object.keys(plantilla.datos).length)
-    );
-
     let base: (string | PlantillaLeida['temas'][number])[] = [];
-    let plantillaDatos: Partial<CamposFormulario> | null = null;
-    let plantillaLeida: PlantillaLeida | null = null;
 
-    if (plantilla && plantilla.temas.length) {
-      plantillaDatos = plantilla.datos;
-      plantillaLeida = plantilla;
-      base = plantilla.temas;
-    } else if (esPlantillaReal && plantilla) {
-      if (plantilla.ejemplos) {
+    if (plantilla) {
+      if (!plantilla.temas.length) {
+        if (plantilla.ejemplos) {
+          throw new Error(
+            'La plantilla solo tiene filas de ejemplo (marcadas con "EJEMPLO"). Reemplázalas con tus temas y vuelve a subirla.'
+          );
+        }
         throw new Error(
-          'La plantilla solo tiene filas de ejemplo (marcadas con "EJEMPLO"). Reemplázalas con tus temas y vuelve a subirla.'
+          'La plantilla no tiene filas de temas válidas. Revisa las columnas Trimestre, Área y Tema.'
         );
       }
-      throw new Error(
-        'La plantilla no tiene filas de temas válidas. Revisa las columnas Trimestre, Área y Tema.'
-      );
+      base = plantilla.temas;
     } else {
       if (!trimSeleccionado) {
         throw new Error('Selecciona el trimestre antes de importar el plan.');
@@ -657,25 +572,6 @@ export class ImporterService {
       base = extraidos;
     }
 
-    const temas = prepararTemasImportados(base);
-    const resumen: ResumenImportacion = {
-      total: temas.length,
-      clasificados: temas.filter((t) => t.area !== 'Sin clasificar').length,
-      dudosos: temas.filter((t) => t.confianza > 0 && t.confianza < 0.55).length,
-      trimestres: plantillaLeida
-        ? Array.from(new Set(plantillaLeida.temas.map((t) => t.trimestre))).sort()
-        : [],
-      datosDetectados: !!plantillaLeida && Object.keys(plantillaLeida.datos).length > 0,
-      ejemplos: plantillaLeida?.ejemplos ?? 0,
-      sinTrimestre: plantillaLeida?.sinTrimestre ?? 0,
-      esPlantilla: !!plantillaLeida,
-    };
-
-    return { temas, plantillaDatos, resumen };
-  }
-
-  /** Nivel de confianza de la clasificación (etiqueta + clase CSS). */
-  nivelDe(confianza: number): { etiqueta: string; clase: string } {
-    return nivelConfianza(confianza);
+    return { temas: prepararTemasImportados(base) };
   }
 }

@@ -16,12 +16,10 @@ import { patDataPorCurso } from './data/cursos';
 import { PROMPT_MAESTRO_PDC } from './data/prompt-pdc';
 import { ExportService } from './services/export.service';
 import { StorageService } from './services/storage.service';
-import { ImporterService } from './services/importer.service';
 import { normalizarTexto } from './services/classifier';
-import { nombreGestion, nombreUnidadLargo } from './services/util';
-import { generarPdc } from './services/pdc-generator';
+import { escaparHTML, nombreGestion, nombreUnidadLargo } from './services/util';
+import { validarSintaxisPDC } from './services/pdc-generator';
 import { ImportarComponent } from './importar/importar.component';
-import { CsvService } from '../services/csv.service';
 import type { TemaManual } from '../core/models';
 
 @Component({
@@ -35,8 +33,6 @@ export class PlanificadorPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly storage = inject(StorageService);
   private readonly exportar = inject(ExportService);
-  private readonly importarPatCsv = inject(ImporterService);
-  private readonly csv = inject(CsvService);
   private readonly avisos = inject(AvisoService);
   protected readonly auth = inject(AuthService);
   private readonly planificadorFs = inject(PlanificadorService);
@@ -46,7 +42,6 @@ export class PlanificadorPage implements OnInit {
   protected readonly geminiModelInput = signal(this.gemini.model());
   protected readonly geminiVersionInput = signal(this.gemini.apiVersion());
   protected readonly notaAprendizajeInput = signal('');
-  protected readonly importandoPat = signal(false);
 
   protected readonly cargando = signal(true);
   protected readonly trimestre = signal('1');
@@ -69,12 +64,12 @@ export class PlanificadorPage implements OnInit {
     trimestre: ['1', Validators.required],
     adaptacion: ['sin_adaptaciones'],
     mes: ['Mayo'],
-    fechaIni: ['11 de mayo del 2026'],
-    fechaFin: ['29 de mayo del 2026'],
+    fechaIni: ['11 de mayo del 2027'],
+    fechaFin: ['29 de mayo del 2027'],
     numeroPDC: ['4'],
     unidadEducativa: ['Oscar Alfalo'],
     distrito: ['Bermejo'],
-    gestion: ['2026'],
+    gestion: ['2027'],
     docente: ['Lic. Daniel Llanos Pallares'],
     grado: ['5'],
     paralelo: ['B'],
@@ -190,31 +185,69 @@ export class PlanificadorPage implements OnInit {
     this.storage.capturarDatos(datos);
     void this.storage.guardar();
     void this.guardarEnNube();
+    this.resultado.set('');
+    this.problemasSintaxis.set([]);
 
-    const resultado = generarPdc({
+    const datosLocales: Record<string, string> = {
+      '[[DISTRITO]]': datos.distrito,
+      '[[UNIDAD_EDUCATIVA]]': datos.unidadEducativa,
+      '[[CURSO]]': this.etiquetaGrado(this.cursoActual()),
+      '[[PARALELO]]': datos.paralelo,
+      '[[DOCENTE]]': datos.docente,
+      '[[GESTION]]': datos.gestion,
+      '[[MES]]': datos.mes,
+      '[[FECHA_INICIO]]': datos.fechaIni,
+      '[[FECHA_FIN]]': datos.fechaFin,
+      '[[NUMERO_PDC]]': datos.numeroPDC,
+      '[[PROYECTO_SOCIOPRODUCTIVO]]': datos.proyectoSP,
+    };
+    const semanasAsignadas = this.storage.manualDelCurso(this.cursoActual())[trim] ?? {};
+    const entrada = {
+      nivel: 'Primaria Comunitaria Vocacional',
+      curso: this.cursoActual(),
       trimestre: trim,
       adaptacion: datos.adaptacion,
-      mes: datos.mes,
-      fechaIni: datos.fechaIni,
-      fechaFin: datos.fechaFin,
-      numeroPDC: datos.numeroPDC || '4',
-      datos: {
-        distrito: datos.distrito,
-        unidad: datos.unidadEducativa,
-        curso: datos.curso,
-        docente: datos.docente,
-        gestion: datos.gestion,
-        proyecto: datos.proyectoSP,
+      periodosPorSemana: 5,
+      contenidosPorArea: seleccion,
+      semanasAsignadas: Object.fromEntries(
+        Object.entries(semanasAsignadas).map(([area, temas]) => [
+          area,
+          temas.map(({ texto, semana }) => ({ texto, semana })),
+        ])
+      ),
+      datosReferenciales: {
+        distrito: '[[DISTRITO]]',
+        unidadEducativa: '[[UNIDAD_EDUCATIVA]]',
+        curso: '[[CURSO]]',
+        paralelo: '[[PARALELO]]',
+        docente: '[[DOCENTE]]',
+        gestion: '[[GESTION]]',
+        mes: '[[MES]]',
+        fechaInicio: '[[FECHA_INICIO]]',
+        fechaFin: '[[FECHA_FIN]]',
+        numeroPdc: '[[NUMERO_PDC]]',
+        proyectoSocioProductivo: '[[PROYECTO_SOCIOPRODUCTIVO]]',
       },
-      seleccionados: seleccion,
-      manual: this.storage.manualDelCurso(this.cursoActual()),
-    });
+    };
 
-    this.resultado.set(resultado.html);
-    this.problemasSintaxis.set(resultado.problemas);
-    this.avisos.ok('PDC generado. Mejorando con IA...');
-    setTimeout(() => document.getElementById('resultado')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-    await this.mejorarConGemini(true);
+    try {
+      const respuesta = await this.gemini.generarTexto(PROMPT_MAESTRO_PDC, entrada);
+      const html = this.completarDatosLocales(this.extraerHtmlPdc(respuesta), datosLocales);
+      const problemas = validarSintaxisPDC(html);
+      if (problemas.length) throw new Error(problemas.join(' '));
+
+      this.resultado.set(html);
+      this.problemasSintaxis.set([]);
+      this.avisos.ok('PDC generado directamente con IA.');
+      setTimeout(
+        () => document.getElementById('resultado')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+        50
+      );
+    } catch (error) {
+      const detalle =
+        error instanceof Error ? error.message : this.gemini.error() || 'Error desconocido.';
+      this.avisos.error(`No se pudo generar el PDC con IA: ${detalle}`);
+    }
   }
 
   /** Une los contenidos marcados con los temas personalizados del trimestre. */
@@ -301,7 +334,7 @@ export class PlanificadorPage implements OnInit {
       numeroPDC: '4',
       unidadEducativa: '',
       distrito: '',
-      gestion: '2026',
+      gestion: '2027',
       docente: '',
       grado: '5',
       paralelo: '',
@@ -315,116 +348,8 @@ export class PlanificadorPage implements OnInit {
     this.storage.guardarDiferido();
   }
 
-  protected async importarPAT(evento: Event): Promise<void> {
-    const input = evento.target as HTMLInputElement;
-    const archivo = input.files?.[0];
-    if (!archivo) return;
-
-    this.importandoPat.set(true);
-    try {
-      const resultado = await this.importarPatCsv.importarPlan(archivo, this.trimestre());
-      const cursosArchivo = [
-        resultado.plantillaDatos?.['curso'] ?? '',
-        ...resultado.temas.map((tema) => tema.curso ?? ''),
-      ].filter((curso) => curso.trim());
-      for (const curso of cursosArchivo) {
-        if (this.descomponerCurso(curso, '', '').grado !== this.cursoActual()) {
-          throw new Error(
-            `El archivo corresponde a ${curso}, pero está seleccionado ${this.etiquetaCursoActual()}.`
-          );
-        }
-      }
-
-      const pat: Record<string, Record<string, string[]>> = {};
-      for (const tema of resultado.temas) {
-        const trim = tema.trimestre || this.trimestre();
-        if (!['1', '2', '3'].includes(trim) || !tema.area) continue;
-        const lista = (pat[trim] ??= {})[tema.area] ??= [];
-        if (!lista.includes(tema.texto)) lista.push(tema.texto);
-      }
-
-      if (!Object.keys(pat).length) {
-        throw new Error('El CSV no contiene temas válidos para los trimestres 1, 2 o 3.');
-      }
-
-      this.storage.guardarPat(this.cursoActual(), pat);
-      this.seleccionados.set(
-        this.storage.obtenerSeleccion(this.cursoActual(), this.trimestre())
-      );
-      const cantidad = Object.values(pat).reduce(
-        (total, areas) => total + Object.values(areas).reduce((suma, temas) => suma + temas.length, 0),
-        0
-      );
-      const sinClasificar = resultado.temas.filter((tema) => tema.area === 'Sin clasificar').length;
-      this.avisos.ok(
-        `${cantidad} tema(s) PAT cargados para ${this.etiquetaCursoActual()}.` +
-          (sinClasificar ? ` Se conservaron ${sinClasificar} tema(s) en «Sin clasificar».` : '')
-      );
-    } catch (error) {
-      this.avisos.error(
-        error instanceof Error ? error.message : 'No se pudo cargar el PAT desde el CSV.'
-      );
-    } finally {
-      this.importandoPat.set(false);
-      input.value = '';
-    }
-  }
-
-  protected descargarPAT(): void {
-    const filas = [
-      ['Trimestre', 'Área', 'Curso', 'Paralelo', 'Tema', 'Semana'],
-    ];
-    for (const trim of ['1', '2', '3']) {
-      const areas =
-        this.storage.contenidosPat(this.cursoActual(), trim) ??
-        patDataPorCurso[this.cursoActual()]?.[trim]?.areas ??
-        {};
-      for (const [area, temas] of Object.entries(areas)) {
-        for (const tema of temas) {
-          filas.push([trim, area, this.etiquetaGrado(this.cursoActual()), this.formulario.controls.paralelo.value, tema, '0']);
-        }
-      }
-
-      for (const [area, temas] of Object.entries(
-        this.storage.manualDelCurso(this.cursoActual())[trim] ?? {}
-      )) {
-        const existentes = new Set(
-          filas.filter((fila) => fila[0] === trim && fila[1] === area).map((fila) => fila[4])
-        );
-        for (const tema of temas) {
-          if (!existentes.has(tema.texto)) {
-            filas.push([
-              trim,
-              area,
-              this.etiquetaGrado(this.cursoActual()),
-              this.formulario.controls.paralelo.value,
-              tema.texto,
-              String(tema.semana),
-            ]);
-          }
-        }
-      }
-    }
-
-    const escapar = (valor: string): string =>
-      /[;"\r\n]/.test(valor) ? `"${valor.replace(/"/g, '""')}"` : valor;
-    const contenido = '\uFEFF' + filas.map((fila) => fila.map(escapar).join(';')).join('\r\n');
-    const paraleloArchivo =
-      this.formulario.controls.paralelo.value.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_') ||
-      'sin_paralelo';
-    this.csv.descargarCsv(
-      contenido,
-      `PAT_primaria_${this.cursoActual()}_${paraleloArchivo}.csv`
-    );
-  }
-
   private etiquetaGrado(grado: string): string {
     return this.cursos.find((curso) => curso.id === grado)?.nombre ?? grado;
-  }
-
-  private etiquetaCursoActual(): string {
-    const paralelo = this.formulario.controls.paralelo.value.trim();
-    return `${this.etiquetaGrado(this.cursoActual())}${paralelo ? ' ' + paralelo : ''}`;
   }
 
   private datosFormulario() {
@@ -504,21 +429,35 @@ export class PlanificadorPage implements OnInit {
       : `Configuraci?n guardada. Sin API key (se intentar? Firebase AI). Modelo: ${this.gemini.model()}.`);
   }
 
-  private extraerHtmlPdc(respuesta: string, original: string): string {
+  private extraerHtmlPdc(respuesta: string): string {
     let html = (respuesta || '').trim();
-    // quitar fences markdown si vienen
-    html = html.replace(/^```html\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
-    // si la IA devolvi? HTML con tabla, usarlo
-    if (/<table[\s>]/i.test(html) && /<\/(table|div|body)>/i.test(html)) {
-      return html;
+    html = html.replace(/^```(?:html)?\s*/i, '').replace(/\s*```$/i, '').trim();
+
+    const cuerpo = html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
+    if (cuerpo) {
+      html = cuerpo[1].trim();
+    } else {
+      html = html
+        .replace(/<!doctype html>/i, '')
+        .replace(/<\/?(?:html|head|body)\b[^>]*>/gi, '')
+        .trim();
     }
-    // si devolvi? algo con etiquetas HTML razonables
-    if (/<(p|div|table|br|strong|h\d)[\s>]/i.test(html) && html.length > 100) {
-      return html;
+
+    if (!/<table\b[\s\S]*<\/table>/i.test(html)) {
+      throw new Error('La IA no devolvió el PDC en formato de tabla HTML. Intenta generar nuevamente.');
     }
-    // fallback: mostrar texto mejorado como contenido legible sin perder el original
-    const seguro = html.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
-    return `<div class="alert alert-info mb-2"><strong>PDC mejorado con IA:</strong></div><div class="p-2">${seguro}</div>`;
+    if (![1, 2, 3, 4].every((semana) => new RegExp(`SEMANA\\s*${semana}`, 'i').test(html))) {
+      throw new Error('La respuesta de la IA no contiene las cuatro semanas del PDC.');
+    }
+    return html;
+  }
+
+  private completarDatosLocales(html: string, datos: Record<string, string>): string {
+    let salida = html;
+    for (const [marcador, valor] of Object.entries(datos)) {
+      salida = salida.split(marcador).join(escaparHTML(valor || '[Completar]'));
+    }
+    return salida;
   }
 
   protected guardarAprendizajeIa(): void {
@@ -529,58 +468,12 @@ export class PlanificadorPage implements OnInit {
     }
     this.gemini.guardarAprendizaje(nota);
     this.notaAprendizajeInput.set('');
-    this.avisos.ok('Regla guardada. La IA la aplicar? en las pr?ximas mejoras.');
+    this.avisos.ok('Regla guardada. La IA la aplicará en las próximas generaciones.');
   }
 
   protected limpiarAprendizajeIa(): void {
     this.gemini.limpiarMemoria();
     this.avisos.ok('Memoria de aprendizaje de IA limpiada.');
-  }
-
-  protected async mejorarConGemini(automatico = false): Promise<void> {
-    const html = this.resultado();
-    if (!html) {
-      this.avisos.error('Genera un PDC antes de mejorarlo con IA.');
-      return;
-    }
-    // Enviar HTML compacto para ahorrar tokens (sin perder estructura).
-    const compacto = html
-      .replace(/\s+/g, ' ')
-      .replace(/>\s+</g, '><')
-      .replace(/\s+style="[^"]*"/g, '')
-      .trim();
-    const fuente = compacto.length > 12000 ? compacto.slice(0, 12000) : compacto;
-    const seleccion = this.obtenerSeleccionados();
-    const listaContenidos = Object.entries(seleccion)
-      .map(([area, items]) => `- ${area}: ${items.join(' | ')}`)
-      .join('\n');
-    const instruccion = [
-      PROMPT_MAESTRO_PDC,
-      '',
-      '## CONTEXTO DEL DOCUMENTO ACTUAL',
-      'Mejora y completa el siguiente PDC generado por el sistema, aplicando estrictamente el prompt maestro anterior.',
-      'Mant?n los datos institucionales/fechas del documento original. No inventes datos.',
-      'Aplica los cambios directamente sobre el PDC (no des un resumen aparte).',
-      '',
-      '## CONTENIDOS SELECCIONADOS (base)',
-      listaContenidos || '- (sin lista detectada)',
-      '',
-      '## FORMATO DE SALIDA (IMPORTANTE)',
-      'Devuelve ?NICAMENTE el PDC mejorado en HTML v?lido, manteniendo la estructura de tablas/celdas/filas (<table>, <tr>, <td>, <th>, <p>, <strong>, <br>) del documento original.',
-      'No incluyas explicaciones, ni markdown, ni bloques ```html. Solo el HTML del PDC listo para insertar.'
-    ].join('\n');
-    try {
-      const mejorado = await this.gemini.mejorarTexto(fuente, instruccion);
-      const htmlMejorado = this.extraerHtmlPdc(mejorado, html);
-      this.resultado.set(htmlMejorado);
-      this.avisos.ok(automatico ? 'PDC generado y mejorado con IA.' : 'Texto mejorado con Gemini.');
-    } catch {
-      if (automatico) {
-        this.avisos.error((this.gemini.error() || 'No se pudo mejorar con IA.') + ' Se muestra el PDC generado sin IA.');
-      } else {
-        this.avisos.error(this.gemini.error() || 'No se pudo mejorar con Gemini.');
-      }
-    }
   }
 
   private async cargarDesdeNube(): Promise<void> {
@@ -645,7 +538,7 @@ export class PlanificadorPage implements OnInit {
       numeroPDC: datos['numeroPDC'] || '4',
       unidadEducativa: datos['unidadEducativa'] || '',
       distrito: datos['distrito'] || '',
-      gestion: datos['gestion'] || '2026',
+      gestion: datos['gestion'] || '2027',
       docente: datos['docente'] || '',
       grado: cursoFormulario.grado,
       paralelo: cursoFormulario.paralelo,
