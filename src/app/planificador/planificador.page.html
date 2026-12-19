@@ -267,17 +267,30 @@
         <h2 class="card-title h6 text-primary mb-2">IA (Gemini)</h2>
         <p class="text-muted small mb-2">
           Estado: <strong>{{ gemini.tieneApiKey() ? 'API key configurada' : 'sin API key (intentar? Firebase AI)' }}</strong>
+          ? Modelo: <strong>{{ gemini.model() }}</strong> ? API: <strong>{{ gemini.apiVersion() }}</strong>
         </p>
-        <div class="d-flex flex-wrap gap-2 align-items-end">
-          <div style="min-width:280px;flex:1;">
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-md-4">
             <label class="form-label small mb-1" for="geminiKey">API key de Gemini</label>
             <input id="geminiKey" type="password" class="form-control" [value]="geminiKeyInput()"
               (input)="geminiKeyInput.set($any($event.target).value)" placeholder="Pega tu API key de Gemini" />
           </div>
-          <button type="button" class="btn btn-outline-primary" (click)="guardarGeminiKey()">Guardar API key</button>
-          <a class="btn btn-link btn-sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Obtener API key</a>
+          <div class="col-12 col-md-3">
+            <label class="form-label small mb-1" for="geminiModel">Modelo (cualquier versi?n)</label>
+            <input id="geminiModel" type="text" class="form-control" [value]="geminiModelInput()"
+              (input)="geminiModelInput.set($any($event.target).value)" placeholder="ej. gemini-2.0-flash / gemini-1.5-pro" />
+          </div>
+          <div class="col-12 col-md-2">
+            <label class="form-label small mb-1" for="geminiVersion">Versi?n API</label>
+            <input id="geminiVersion" type="text" class="form-control" [value]="geminiVersionInput()"
+              (input)="geminiVersionInput.set($any($event.target).value)" placeholder="v1beta o v1" />
+          </div>
+          <div class="col-12 col-md-3 d-flex gap-2">
+            <button type="button" class="btn btn-outline-primary" (click)="guardarGeminiKey()">Guardar configuraci?n</button>
+            <a class="btn btn-link btn-sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Obtener API key</a>
+          </div>
         </div>
-        <small class="text-muted">La clave se guarda solo en este navegador (localStorage).</small>
+        <small class="text-muted">La clave y configuraci?n se guardan solo en este navegador (localStorage). Puedes usar cualquier modelo/version compatible (ej. gemini-1.5-flash, gemini-1.5-pro, gemini-2.0-flash, etc.).</small>
       </div>
     </section>
 

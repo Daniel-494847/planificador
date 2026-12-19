@@ -38,6 +38,8 @@ export class PlanificadorPage implements OnInit {
   protected readonly gemini = inject(GeminiService);
   protected readonly guardandoNube = signal(false);
   protected readonly geminiKeyInput = signal('');
+  protected readonly geminiModelInput = signal(this.gemini.model());
+  protected readonly geminiVersionInput = signal(this.gemini.apiVersion());
 
   protected readonly cargando = signal(true);
   protected readonly trimestre = signal('1');
@@ -319,9 +321,11 @@ export class PlanificadorPage implements OnInit {
   }
 
   protected guardarGeminiKey(): void {
-    this.gemini.guardarApiKey(this.geminiKeyInput());
+    this.gemini.guardarConfig(this.geminiKeyInput(), this.geminiModelInput(), this.geminiVersionInput());
     this.geminiKeyInput.set('');
-    this.avisos.ok(this.gemini.tieneApiKey() ? 'API key de Gemini guardada.' : 'API key de Gemini eliminada.');
+    this.avisos.ok(this.gemini.tieneApiKey()
+      ? `Configuraci?n Gemini guardada (${this.gemini.apiVersion()}/${this.gemini.model()}).`
+      : `Configuraci?n guardada. Sin API key (se intentar? Firebase AI). Modelo: ${this.gemini.model()}.`);
   }
 
   protected async mejorarConGemini(): Promise<void> {
