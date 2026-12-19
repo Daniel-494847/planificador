@@ -353,17 +353,26 @@ export class PlanificadorPage implements OnInit {
       return;
     }
     const textoPlano = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 12000);
+    const seleccion = this.obtenerSeleccionados();
+    const listaContenidos = Object.entries(seleccion)
+      .map(([area, items]) => `- ${area}: ${items.join(' | ')}`)
+      .join('\n');
     const instruccion = [
-      'Eres un asistente pedag?gico experto en el curr?culo boliviano (PDC). Mejora la redacci?n del siguiente PDC.',
+      'Eres un asistente pedag?gico experto en el curr?culo boliviano (PDC). Mejora y completa el siguiente PDC.',
       'REGLAS OBLIGATORIAS:',
       '- Respeta la estructura: Pr?ctica, Teor?a, Valoraci?n, Producci?n y las dimensiones SER/SABER/HACER/DECIDIR.',
       '- Los temas/contenidos seleccionados deben caber y distribuirse dentro de las 4 semanas del PDC (no dejes semanas vac?as ni sobrecargues una sola).',
-      '- Cuando un contenido sea amplio, div?delo en SUBTEMAS o secuencia progresiva por semana (Semana 1, 2, 3, 4) manteniendo coherencia.',
+      '- Si los temas seleccionados NO caben en 4 semanas, DEBES crear SUBTEMAS en funci?n del tema principal y repartirlos por semana (Semana 1 a Semana 4).',
+      '- En la COLUMNA DE CONTENIDOS/ACTIVIDADES de cada semana debe verse claramente el subtema o contenido trabajado esa semana.',
+      '- Cuando un contenido sea amplio, div?delo en SUBTEMAS o secuencia progresiva por semana manteniendo coherencia y relaci?n con el tema principal.',
       '- Cada semana debe desarrollar actividades en torno al contenido/subtema asignado a esa semana.',
       '- Mejora sintaxis, coherencia y redacci?n formal pedag?gica en espa?ol (Bolivia).',
-      '- No inventes datos institucionales, fechas, nombres ni contenidos que no est?n en el texto fuente.',
+      '- No inventes datos institucionales, fechas, nombres ni contenidos ajenos; puedes desglosar los contenidos seleccionados en subtemas coherentes.',
       '- Mant?n los conectores y el sentido pedag?gico de cada momento metodol?gico.',
-      '- Devuelve el texto mejorado, claro y listo para usar.'
+      '- Devuelve el texto mejorado, claro y listo para usar.',
+      '',
+      'CONTENIDOS SELECCIONADOS (base):',
+      listaContenidos || '- (sin lista detectada)'
     ].join('\n');
     try {
       const mejorado = await this.gemini.mejorarTexto(textoPlano, instruccion);

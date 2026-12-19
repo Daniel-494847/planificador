@@ -9,6 +9,11 @@ const MEMORY_STORAGE = 'gemini_style_memory';
 const DEFAULT_MODEL = 'gemini-flash-latest';
 const DEFAULT_API_VERSION = 'v1beta';
 const MAX_MEMORY_ITEMS = 8;
+const DEFAULT_MEMORY = [
+  'Distribuir los contenidos seleccionados en 4 semanas; si no caben, crear subtemas seg?n el tema principal.',
+  'En la columna de contenidos/actividades indicar el subtema o contenido trabajado en cada semana.',
+  'Usar redacci?n formal pedag?gica, clara y coherente en espa?ol (Bolivia).'
+];
 
 @Injectable({ providedIn: 'root' })
 export class GeminiService {
@@ -106,10 +111,15 @@ export class GeminiService {
   private cargarMemoria(): string[] {
     try {
       const raw = localStorage.getItem(MEMORY_STORAGE);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string').slice(0, MAX_MEMORY_ITEMS) : [];
+      if (!raw) {
+        localStorage.setItem(MEMORY_STORAGE, JSON.stringify(DEFAULT_MEMORY));
+        return [...DEFAULT_MEMORY];
+      }
+      const parsed = JSON.parse(raw);
+      const arr = Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string').slice(0, MAX_MEMORY_ITEMS) : [];
+      return arr.length ? arr : [...DEFAULT_MEMORY];
     } catch {
-      return [];
+      return [...DEFAULT_MEMORY];
     }
   }
 }
