@@ -5,7 +5,7 @@
         <div class="card-body p-4">
           <h1 class="h4 mb-1 text-center">Planificador PDC</h1>
           <p class="text-muted text-center mb-4">
-            {{ modoRegistro() ? 'Crea tu cuenta para guardar tu planificador.' : 'Inicia sesi?n para continuar.' }}
+            {{ modoRegistro() ? 'Crea tu cuenta para guardar tu planificador.' : 'Inicia sesión para continuar.' }}
           </p>
 
           @if (auth.error()) {
@@ -30,7 +30,7 @@
             </div>
 
             <button type="submit" class="btn btn-primary w-100" [disabled]="auth.cargando()">
-              {{ auth.cargando() ? 'Procesando...' : (modoRegistro() ? 'Crear cuenta' : 'Iniciar sesi?n') }}
+              {{ auth.cargando() ? 'Procesando...' : (modoRegistro() ? 'Crear cuenta' : 'Iniciar sesión') }}
             </button>
           </form>
 
@@ -43,7 +43,7 @@
           <hr class="my-4" />
 
           <button type="button" class="btn btn-link w-100 text-decoration-none" (click)="alternarModo()">
-            {{ modoRegistro() ? '?Ya tienes cuenta? Inicia sesi?n' : '?No tienes cuenta? Reg?strate' }}
+            {{ modoRegistro() ? '?Ya tienes cuenta? Inicia sesión' : '?No tienes cuenta? Reg?strate' }}
           </button>
         </div>
       </div>

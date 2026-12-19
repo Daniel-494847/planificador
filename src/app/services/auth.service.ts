@@ -67,6 +67,6 @@ export class AuthService {
       'auth/invalid-email': 'El correo no es v?lido.',
       'auth/popup-closed-by-user': 'Se cerr? la ventana de Google.',
     };
-    return mapa[code] ?? 'No se pudo completar la autenticaci?n.';
+    return mapa[code] ?? 'No se pudo completar la autenticación.';
   }
 }

@@ -1,4 +1,4 @@
-﻿/** Modelos compartidos de la aplicación. */
+/** Modelos compartidos de la aplicación. */
 
 /** Formulario del PDC (campos persistibles). */
 export type CamposFormulario = Record<string, string>;
