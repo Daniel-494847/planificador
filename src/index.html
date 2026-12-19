@@ -21,6 +21,19 @@
   <meta name="twitter:title" content="Generador de PDC - Plan de Desarrollo Curricular">
   <meta name="twitter:description" content="Crea planes de desarrollo curricular y exporta a Word o PDF.">
   <meta name="twitter:image" content="https://daniel-494847.github.io/planificador/icons/icono.jpeg">
+  <script>
+    // Limpia Service Workers y caches antiguos para evitar cargar versiones viejas.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        regs.forEach(function (r) { r.unregister(); });
+      }).catch(function () {});
+    }
+    if (window.caches && caches.keys) {
+      caches.keys().then(function (keys) {
+        keys.forEach(function (k) { caches.delete(k); });
+      }).catch(function () {});
+    }
+  </script>
 </head>
 <body>
   <app-root></app-root>
