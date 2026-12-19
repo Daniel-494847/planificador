@@ -1,90 +1,48 @@
 ---
 name: generador-pdc
-description: Genera Planes de Desarrollo Curricular (PDC) de primaria (Bolivia) en formato de tabla, listo para usar en Word/PDF. Usar cuando el usuario pida crear, redactar o completar un PDC.
+description: Guía actual del generador Angular de Planes de Desarrollo Curricular de Primaria en Bolivia, sus PAT por curso, importación CSV y despliegue en GitHub Pages.
 ---
 
-# Skill: Generador de PDC (Plan de Desarrollo Curricular)
+# Generador de PDC
 
-Esta skill permite generar un PDC completo, alineado al proyecto Angular "Planificador PDC" (generaci?n local en el navegador, sin IA y sin servidor).
+## Estado actual
 
-## Cu?ndo usarla
-- Cuando el usuario pida generar, redactar o completar un PDC (Plan de Desarrollo Curricular).
-- Cuando pida un plan por ?rea, trimestre, contenidos y semanas.
-- Cuando necesite el resultado en formato de tabla (para copiar a Word/descargar).
+- Aplicación Angular standalone con interfaz Bootstrap.
+- Los cursos disponibles son Primero a Sexto de Primaria. Inicial y Secundaria aún no están implementados.
+- El selector de curso está al inicio del formulario, antes del trimestre; el paralelo se captura por separado.
+- Los contenidos PAT y las selecciones se guardan por curso y trimestre en el almacenamiento local. Firestore se carga de forma diferida para sincronización.
+- Quinto conserva contenidos PAT precargados. Los otros cursos tienen módulos propios y pueden recibir su PAT mediante CSV; no inventar contenidos curriculares que no se hayan proporcionado.
+- La sección visual de aprendizaje continuo está oculta. La configuración Gemini es opcional; las reglas de memoria que ya existan pueden seguir aplicándose al prompt.
 
-## Flujo actual del proyecto (actualizado)
-1. Abrir la app web: https://daniel-494847.github.io/planificador/
-2. Iniciar sesi?n (Firebase Auth: correo/contrase?a o Google).
-3. Completar **Datos referenciales** y **Configuraci?n del PDC**.
-4. Seleccionar ?reas/contenidos del trimestre (o agregar temas personalizados).
-5. Pulsar **Generar PDC**.
-6. Revisar/editar el resultado y **Descargar .docx** o **Imprimir / PDF**.
+## Módulos de datos por curso
 
-> Nota: el proyecto ya no usa `pdc_web.html` ni servidor Python. La generaci?n es 100% local (Angular) y el guardado se sincroniza en Firebase (por usuario) con respaldo local.
+- `src/app/planificador/data/cursos/index.ts` registra los PAT por curso.
+- `primero.ts`, `segundo.ts`, `tercero.ts`, `cuarto.ts`, `quinto.ts` y `sexto.ts` mantienen separados los datos de cada curso.
+- `quinto.ts` contiene los datos curriculares precargados actuales; los demás módulos están vacíos hasta que se incorporen sus PAT.
+- `src/app/planificador/data/pat.types.ts` define el tipo compartido por trimestre. `pat.data.ts` conserva indicadores y metadatos comunes.
+- Los PAT cargados desde la interfaz se guardan en el navegador; para compartirlos entre dispositivos, usar el respaldo del proyecto o la sincronización disponible.
 
-## Datos que debes pedir (o asumir si faltan)
-1. **Datos referenciales**
-   - Distrito educativo
-   - Unidad educativa
-   - Nivel (por defecto: Primaria Comunitaria Vocacional)
-   - A?o de escolaridad / Curso (ej.: Quinto B)
-   - Maestro(a)
-   - Gesti?n (ej.: 2026)
-2. **Proyecto Socioproductivo (PSP)**
-3. **Adaptaci?n curricular** (sin adaptaciones / curriculares / metodol?gicas / acceso)
-4. **Per?odo**
-   - Trimestre (1ro/2do/3ro)
-   - Fechas (inicio y fin)
-   - Mes
-5. **PDC n?mero** (1 a 5)
-6. **Contenidos por ?rea** (m?ximo 4 semanas / 4 contenidos por PDC)
+## Flujo de uso
 
-## Reglas de estructura (deben cumplirse)
-- 1 PDC = **1 sola ?rea**.
-- 1 PDC cubre **m?ximo 4 semanas** (4 contenidos). No unir todo el trimestre en un solo PDC.
-- Tabla de **7 columnas**: Contenido; Actividades (Pr?ctica/Teor?a/Valoraci?n/Producci?n); Producto; Materiales y/o recursos; Criterios de evaluaci?n (SER/SABER/HACER); Autoevaluaci?n; Responsable.
-- **Pr?ctica** inicia con un conector (En primer lugar, Para comenzar, Inicialmente, etc.).
-- **Teor?a** usa conectores de secuencia/adici?n (Luego, Despu?s, Adem?s, Posteriormente, etc.).
-- **Valoraci?n** incluye reflexi?n sobre el aprendizaje y su aplicaci?n.
-- **Producci?n** describe el producto/evidencia concreta.
-- **Criterios de evaluaci?n** separados en **SER / SABER / HACER**.
-- **Autoevaluaci?n** en formato de preguntas/reflexi?n del estudiante.
-- Lenguaje claro, pedag?gico y contextualizado a Bolivia.
+1. Abrir https://daniel-494847.github.io/planificador/ e iniciar sesión.
+2. Elegir el curso, el paralelo y luego el trimestre.
+3. Si no aparecen contenidos, cargar el PAT del curso con **Cargar PAT (CSV)**.
+4. Usar las columnas `Trimestre;Área;Curso;Paralelo;Tema;Semana`. Se puede cargar un archivo con uno o varios trimestres; el curso del archivo debe corresponder al seleccionado.
+5. Marcar los temas deseados o agregar temas personalizados. La selección se conserva al cambiar de curso o trimestre.
+6. Generar el PDC y revisar el resultado. Gemini puede mejorar el contenido si está configurado.
+7. Descargar el PDC como Word o imprimirlo como PDF. **Descargar PAT (CSV)** exporta los contenidos del curso seleccionado para sus trimestres.
 
-## Plantilla de salida (formato tabla)
+El importador de plan anual existente también acepta `.docx`, `.pdf`, `.txt`, `.md` y `.csv`; sus temas se agregan como contenidos personalizados.
 
-### Encabezado
-- **DISTRITO EDUCATIVO:** (dato)
-- **UNIDAD EDUCATIVA:** (dato)
-- **PLAN DE DESARROLLO CURRICULAR N?:** (dato)
-- **TRIMESTRE:** (dato)
-- **GESTI?N:** (dato)
+## Generación del PDC
 
-**Proyecto Socioproductivo:** (texto)
+- El alcance actual de generación es Primaria Comunitaria Vocacional.
+- Mantener los datos del curso y los temas elegidos. No completar contenidos PAT ausentes con información inventada.
+- La salida se puede revisar en pantalla, descargar como `.docx` o imprimir/guardar como PDF.
 
-**Tem?tica orientadora / Ejes articuladores / Adaptaciones curriculares:** (breve, seg?n el trimestre)
+## Desarrollo y publicación
 
-**Campos de saberes y conocimientos / Contenido y ejes articuladores:** (?rea y contenidos)
-
-**Objetivo hol?stico:** (1 p?rrafo: SABER + HACER + SER + DECIDIR)
-
-### Tabla del PDC (7 columnas)
-| Contenido (1 por semana) | Actividades (Pr?ctica, Teor?a, Valoraci?n, Producci?n) | Producto | Materiales y/o recursos | Criterios de evaluaci?n (SER, SABER, HACER) | Autoevaluaci?n | Responsable |
-|---|---|---|---|---|---|---|
-| Semana 1: (contenido) | **Pr?ctica:** ...<br>**Teor?a:** ...<br>**Valoraci?n:** ...<br>**Producci?n:** ... | ... | ... | **SER:** ...<br>**SABER:** ...<br>**HACER:** ... | ... | Maestro(a), Estudiantes |
-| Semana 2: (contenido) | ... | ... | ... | ... | ... | ... |
-| Semana 3: (contenido) | ... | ... | ... | ... | ... | ... |
-| Semana 4: (contenido) | ... | ... | ... | ... | ... | ... |
-
-### Bibliograf?a / Fuentes
-- Curr?culo Base del Sistema Educativo Plurinacional (Ministerio de Educaci?n, Bolivia).
-- Texto de apoyo del ?rea (seg?n curso).
-
-## Gu?a r?pida de redacci?n por momento
-- **Pr?ctica:** experiencia concreta, observaci?n, di?logo, juego, exploraci?n del contexto.
-- **Teor?a:** explicaci?n del contenido, conceptos, an?lisis, organizaci?n de ideas.
-- **Valoraci?n:** reflexi?n sobre la importancia del contenido, valores, aplicaci?n en la vida.
-- **Producci?n:** elaboraci?n de un producto/evidencia (texto, maqueta, dibujo, esquema, etc.).
-
-## Ejemplo de inicio (Pr?ctica)
-"En primer lugar, mediante una lluvia de ideas y di?logo guiado, las y los estudiantes observan ejemplos de su entorno relacionados con (contenido), para activar conocimientos previos."
+- Ejecutar `npm ci` para instalar dependencias y `npm run build` para validar la compilación de producción.
+- `main` contiene el código fuente Angular. GitHub Pages publica archivos estáticos desde la rama `gh-pages`.
+- Para compilar la publicación del proyecto, usar `npm run build -- --base-href ./`; luego publicar el contenido de `dist/planificador/browser` en la raíz de `gh-pages`, incluida la copia `404.html` usada para rutas de la SPA.
+- No publicar el código fuente sin compilar en `gh-pages`. El despliegue de Pages se activa al actualizar esa rama.

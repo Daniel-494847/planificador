@@ -17,6 +17,14 @@ export interface EstadoPdc {
   manual: Record<string, Record<string, TemaManual[]>>;
   /** { "1": { "Matemática": ["contenido pat"] } } */
   seleccionados: Record<string, Record<string, string[]>>;
+  cursos?: Record<string, DatosCursoPdc>;
+}
+
+export interface DatosCursoPdc {
+  /** Trimestre -> área -> temas cargados desde el PAT. */
+  pat: Record<string, Record<string, string[]>>;
+  manual: Record<string, Record<string, TemaManual[]>>;
+  seleccionados: Record<string, Record<string, string[]>>;
 }
 
 export interface Momentos {

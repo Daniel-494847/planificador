@@ -1,33 +1,57 @@
-import { Injectable, inject } from '@angular/core';
-import { Firestore, collectionData } from '@angular/fire/firestore';
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDocs,
-  query,
-  updateDoc,
-  where,
-} from 'firebase/firestore';
+import { Injectable } from '@angular/core';
+import { getApp } from 'firebase/app';
 import { Observable } from 'rxjs';
 import type { EstadoPdc, PlanificadorDocument } from '../models/pdc.model';
 
 @Injectable({ providedIn: 'root' })
 export class PlanificadorService {
-  private readonly firestore = inject(Firestore);
-  private readonly col = collection(this.firestore, 'planificadores');
+  private async firestoreApi() {
+    const api = await import('firebase/firestore');
+    return { api, db: api.getFirestore(getApp()) };
+  }
 
   /** Lista los documentos del usuario autenticado. */
   listarPorUid(uid: string): Observable<PlanificadorDocument[]> {
-    const q = query(this.col, where('uid', '==', uid));
-    return collectionData(q, { idField: 'id' }) as Observable<PlanificadorDocument[]>;
+    return new Observable((subscriber) => {
+      let unsubscribe: (() => void) | undefined;
+      let activo = true;
+
+      void this.firestoreApi()
+        .then(({ api, db }) => {
+          if (!activo) return;
+          const q = api.query(
+            api.collection(db, 'planificadores'),
+            api.where('uid', '==', uid)
+          );
+          unsubscribe = api.onSnapshot(
+            q,
+            (snapshot) =>
+              subscriber.next(
+                snapshot.docs.map((documento) => ({
+                  ...documento.data(),
+                  id: documento.id,
+                })) as PlanificadorDocument[]
+              ),
+            (error) => subscriber.error(error)
+          );
+        })
+        .catch((error: unknown) => subscriber.error(error));
+
+      return () => {
+        activo = false;
+        unsubscribe?.();
+      };
+    });
   }
 
   /** Obtiene el primer documento del usuario (o null). */
   async obtenerPorUid(uid: string): Promise<(PlanificadorDocument & { id: string }) | null> {
-    const q = query(this.col, where('uid', '==', uid));
-    const snap = await getDocs(q);
+    const { api, db } = await this.firestoreApi();
+    const q = api.query(
+      api.collection(db, 'planificadores'),
+      api.where('uid', '==', uid)
+    );
+    const snap = await api.getDocs(q);
     if (snap.empty) return null;
     const d = snap.docs[0];
     return { id: d.id, ...(d.data() as Omit<PlanificadorDocument, 'id'>) };
@@ -35,8 +59,9 @@ export class PlanificadorService {
 
   /** Crea un documento nuevo para el usuario. */
   async crear(uid: string, estado: EstadoPdc): Promise<string> {
+    const { api, db } = await this.firestoreApi();
     const ahora = Date.now();
-    const ref = await addDoc(this.col, {
+    const ref = await api.addDoc(api.collection(db, 'planificadores'), {
       uid,
       estado,
       createdAt: ahora,
@@ -47,8 +72,9 @@ export class PlanificadorService {
 
   /** Actualiza un documento existente (solo campos permitidos). */
   async actualizar(id: string, uid: string, estado: EstadoPdc): Promise<void> {
-    const ref = doc(this.firestore, 'planificadores', id);
-    await updateDoc(ref, {
+    const { api, db } = await this.firestoreApi();
+    const ref = api.doc(db, 'planificadores', id);
+    await api.updateDoc(ref, {
       uid,
       estado,
       updatedAt: Date.now(),
@@ -67,6 +93,7 @@ export class PlanificadorService {
 
   /** Elimina un documento del usuario. */
   async eliminar(id: string): Promise<void> {
-    await deleteDoc(doc(this.firestore, 'planificadores', id));
+    const { api, db } = await this.firestoreApi();
+    await api.deleteDoc(api.doc(db, 'planificadores', id));
   }
 }

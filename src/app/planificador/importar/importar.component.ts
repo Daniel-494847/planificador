@@ -25,6 +25,7 @@ export class ImportarComponent {
 
   /** Trimestre seleccionado en el formulario (por defecto de la importación). */
   @Input() trimestre = '';
+  @Input() curso = '5';
 
   /** Se emite cuando los temas o los datos del documento cambiaron. */
   @Output() actualizado = new EventEmitter<void>();
@@ -152,7 +153,9 @@ export class ImportarComponent {
       if (!trim) continue;
       const area = nombreAreaEstandar(tema.area);
       if (!AREAS_META[area]) continue;
-      if (this.storage.agregarTemaManual(trim, area, tema.texto, tema.semana || 0)) agregados++;
+      if (this.storage.agregarTemaManual(this.curso, trim, area, tema.texto, tema.semana || 0)) {
+        agregados++;
+      }
       trimestres.add(trim);
     }
 

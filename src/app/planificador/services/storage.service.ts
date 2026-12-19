@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import type { CamposFormulario, EstadoPdc, TemaManual } from '../../core/models';
+import type { CamposFormulario, DatosCursoPdc, EstadoPdc, TemaManual } from '../../core/models';
 import { normalizarTexto } from './classifier';
 
 const ESTADO_KEY_BASE = 'pdc_estado_v2';
@@ -17,11 +17,14 @@ export const CAMPOS_FORMULARIO = [
   'gestion',
   'docente',
   'curso',
+  'grado',
+  'grado',
+  'paralelo',
   'proyectoSP',
 ] as const;
 
 function estadoVacio(): EstadoPdc {
-  return { version: ESTADO_VERSION, datos: {}, manual: {}, seleccionados: {} };
+  return { version: ESTADO_VERSION, datos: {}, manual: {}, seleccionados: {}, cursos: {} };
 }
 
 function clavePeligrosa(clave: string): boolean {
@@ -95,6 +98,42 @@ function sanearSeleccionados(seleccionados: unknown): EstadoPdc['seleccionados']
   return salida;
 }
 
+function sanearPat(pat: unknown): DatosCursoPdc['pat'] {
+  const salida: DatosCursoPdc['pat'] = {};
+  if (!pat || typeof pat !== 'object') return salida;
+
+  for (const [trim, areas] of Object.entries(pat as Record<string, unknown>)) {
+    if (!['1', '2', '3'].includes(trim) || !areas || typeof areas !== 'object') continue;
+    const areasLimpias: Record<string, string[]> = {};
+    for (const [area, temas] of Object.entries(areas as Record<string, unknown>)) {
+      if (clavePeligrosa(area) || !Array.isArray(temas)) continue;
+      const lista = temas
+        .filter((tema): tema is string => typeof tema === 'string' && !!tema.trim())
+        .slice(0, 500)
+        .map((tema) => tema.trim().slice(0, 400));
+      if (lista.length) areasLimpias[area] = lista;
+    }
+    if (Object.keys(areasLimpias).length) salida[trim] = areasLimpias;
+  }
+  return salida;
+}
+
+function sanearCursos(cursos: unknown): Record<string, DatosCursoPdc> {
+  const salida: Record<string, DatosCursoPdc> = {};
+  if (!cursos || typeof cursos !== 'object') return salida;
+
+  for (const [curso, datos] of Object.entries(cursos as Record<string, unknown>)) {
+    if (!/^[1-6]$/.test(curso) || !datos || typeof datos !== 'object') continue;
+    const d = datos as Partial<DatosCursoPdc>;
+    salida[curso] = {
+      pat: sanearPat(d.pat),
+      manual: sanearManual(d.manual),
+      seleccionados: sanearSeleccionados(d.seleccionados),
+    };
+  }
+  return salida;
+}
+
 export function sanearEstado(guardado: unknown): EstadoPdc {
   if (!guardado || typeof guardado !== 'object') return estadoVacio();
   const g = guardado as Partial<EstadoPdc>;
@@ -103,6 +142,7 @@ export function sanearEstado(guardado: unknown): EstadoPdc {
     datos: sanearDatos(g.datos),
     manual: sanearManual(g.manual),
     seleccionados: sanearSeleccionados(g.seleccionados),
+    cursos: sanearCursos(g.cursos),
   };
 }
 
@@ -144,6 +184,73 @@ export class StorageService {
     this.pendiente = setTimeout(() => void this.guardar(), 350);
   }
 
+  private datosDelCurso(curso: string): DatosCursoPdc {
+    const estado = this.estado();
+    return estado.cursos?.[curso] ?? {
+      pat: {},
+      manual: curso === '5' ? estado.manual : {},
+      seleccionados: curso === '5' ? estado.seleccionados : {},
+    };
+  }
+
+  private actualizarCurso(curso: string, actualizar: (datos: DatosCursoPdc) => DatosCursoPdc): void {
+    const actual = this.datosDelCurso(curso);
+    this.estado.update((estado) => ({
+      ...estado,
+      cursos: {
+        ...(estado.cursos ?? {}),
+        [curso]: actualizar(actual),
+      },
+    }));
+  }
+
+  contenidosPat(curso: string, trimestre: string): Record<string, string[]> | undefined {
+    return this.datosDelCurso(curso).pat[trimestre];
+  }
+
+  guardarPat(curso: string, pat: Record<string, Record<string, string[]>>): void {
+    this.actualizarCurso(curso, (datos) => {
+      const patActualizado = { ...datos.pat };
+      const seleccionados = { ...datos.seleccionados };
+
+      for (const [trim, areas] of Object.entries(pat)) {
+        patActualizado[trim] = areas;
+        const seleccionadosTrim = seleccionados[trim] ?? {};
+        const seleccionTrimActualizado: Record<string, string[]> = {};
+        for (const [area, temas] of Object.entries(seleccionadosTrim)) {
+          const temasVigentes = temas.filter((tema) => areas[area]?.includes(tema));
+          if (temasVigentes.length) seleccionTrimActualizado[area] = temasVigentes;
+        }
+        seleccionados[trim] = seleccionTrimActualizado;
+      }
+
+      return { ...datos, pat: patActualizado, seleccionados };
+    });
+    void this.guardar();
+  }
+
+  guardarSeleccion(curso: string, trim: string, seleccionados: Record<string, string[]>): void {
+    if (!trim) return;
+    const mapa: Record<string, string[]> = {};
+    for (const [area, valores] of Object.entries(seleccionados || {})) {
+      const limpios = (valores || []).filter((v) => typeof v === 'string' && v.trim());
+      if (limpios.length) mapa[area] = limpios;
+    }
+    this.actualizarCurso(curso, (datos) => ({
+      ...datos,
+      seleccionados: { ...datos.seleccionados, [trim]: mapa },
+    }));
+    void this.guardar();
+  }
+
+  obtenerSeleccion(curso: string, trim: string): Record<string, string[]> {
+    return this.datosDelCurso(curso).seleccionados[trim] ?? {};
+  }
+
+  manualDelCurso(curso: string): Record<string, Record<string, TemaManual[]>> {
+    return this.datosDelCurso(curso).manual;
+  }
+
   private marcarGuardado(): void {
     this.ultimoGuardado.set(
       'Guardado ' +
@@ -157,38 +264,16 @@ export class StorageService {
     this.estado.update((e) => ({ ...e, datos: { ...datos } }));
   }
 
-  guardarSeleccion(trim: string, seleccionados: Record<string, string[]>): void {
-    if (!trim) return;
-    const mapa: Record<string, string[]> = {};
-    for (const [area, valores] of Object.entries(seleccionados || {})) {
-      const limpios = (valores || []).filter((v) => typeof v === 'string' && v.trim());
-      if (limpios.length) mapa[area] = limpios;
-    }
-    this.estado.update((e) => ({
-      ...e,
-      seleccionados: { ...e.seleccionados, [trim]: mapa },
-    }));
-    void this.guardar();
+  manualDe(curso: string, trim: string, area: string): TemaManual[] {
+    return this.datosDelCurso(curso).manual[trim]?.[area] ?? [];
   }
 
-  obtenerSeleccion(trim: string): Record<string, string[]> {
-    return this.estado().seleccionados[trim] || {};
-  }
-
-
-  manualDe(trim: string, area: string): TemaManual[] {
-    const e = this.estado();
-    if (!e.manual[trim]) e.manual[trim] = {};
-    if (!Array.isArray(e.manual[trim][area])) e.manual[trim][area] = [];
-    return e.manual[trim][area];
-  }
-
-  guardarTemasManuales(trim: string, area: string, lista: TemaManual[]): void {
-    this.estado.update((e) => ({
-      ...e,
+  private guardarTemasManuales(curso: string, trim: string, area: string, lista: TemaManual[]): void {
+    this.actualizarCurso(curso, (datos) => ({
+      ...datos,
       manual: {
-        ...e.manual,
-        [trim]: { ...(e.manual[trim] || {}), [area]: lista },
+        ...datos.manual,
+        [trim]: { ...(datos.manual[trim] || {}), [area]: lista },
       },
     }));
     void this.guardar();
@@ -198,20 +283,20 @@ export class StorageService {
    * Agrega un tema personalizado. Devuelve false si ya existía (mismo texto
    * normalizado) o si el texto queda vacío. Equivale a registrarTemaManual().
    */
-  agregarTemaManual(trim: string, area: string, texto: string, semana = 0): boolean {
+  agregarTemaManual(curso: string, trim: string, area: string, texto: string, semana = 0): boolean {
     const limpio = String(texto || '')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 260);
     if (!limpio) return false;
 
-    const lista = [...this.manualDe(trim, area)];
+    const lista = [...this.manualDe(curso, trim, area)];
     const clave = normalizarTexto(limpio);
     if (lista.some((tema) => normalizarTexto(tema.texto) === clave)) return false;
 
     const id = `tema_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     lista.push({ id, texto: limpio, semana: Number(semana) || 0 });
-    this.guardarTemasManuales(trim, area, lista);
+    this.guardarTemasManuales(curso, trim, area, lista);
     return true;
   }
 
@@ -235,20 +320,21 @@ export class StorageService {
   }
 
   actualizarTemaManual(
+    curso: string,
     trim: string,
     area: string,
     id: string,
     cambios: Partial<Pick<TemaManual, 'texto' | 'semana'>>
   ): void {
-    const lista = this.manualDe(trim, area).map((tema) =>
+    const lista = this.manualDe(curso, trim, area).map((tema) =>
       tema.id === id ? { ...tema, ...cambios } : tema
     );
-    this.guardarTemasManuales(trim, area, lista);
+    this.guardarTemasManuales(curso, trim, area, lista);
   }
 
-  eliminarTemaManual(trim: string, area: string, id: string): void {
-    const lista = this.manualDe(trim, area).filter((tema) => tema.id !== id);
-    this.guardarTemasManuales(trim, area, lista);
+  eliminarTemaManual(curso: string, trim: string, area: string, id: string): void {
+    const lista = this.manualDe(curso, trim, area).filter((tema) => tema.id !== id);
+    this.guardarTemasManuales(curso, trim, area, lista);
   }
 
   exportarProyecto(): void {

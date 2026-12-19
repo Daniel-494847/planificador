@@ -17,6 +17,8 @@ export interface TemaImportado {
   trimestre: string;
   semana: number;
   incluir: boolean;
+  curso?: string;
+  paralelo?: string;
 }
 
 export interface PlantillaLeida {
@@ -540,7 +542,17 @@ function parsearPlantillaTemas(texto: string, trimPorDefecto: string): Plantilla
 }
 
 function prepararTemasImportados(
-  temas: (string | { texto?: string; area?: string; trimestre?: string; semana?: number })[]
+  temas: (
+    | string
+    | {
+        texto?: string;
+        area?: string;
+        trimestre?: string;
+        semana?: number;
+        curso?: string;
+        paralelo?: string;
+      }
+  )[]
 ): TemaImportado[] {
   return temas.map((item) => {
     const texto = typeof item === 'string' ? item : String(item?.texto || '');
@@ -554,6 +566,8 @@ function prepararTemasImportados(
       trimestre: (item && typeof item !== 'string' && item.trimestre) || '',
       semana: (item && typeof item !== 'string' && item.semana) || 0,
       incluir: true,
+      curso: item && typeof item !== 'string' ? item.curso || '' : '',
+      paralelo: item && typeof item !== 'string' ? item.paralelo || '' : '',
     };
   });
 }
