@@ -12,7 +12,7 @@ import { AvisoService } from '../shared/aviso.service';
 import { patData } from './data/pat.data';
 import { ExportService } from './services/export.service';
 import { StorageService } from './services/storage.service';
-import { normalizarTexto, revisarTextoLocal } from './services/classifier';
+import { normalizarTexto } from './services/classifier';
 import { nombreGestion, nombreUnidadLargo } from './services/util';
 import { generarPdc } from './services/pdc-generator';
 import { ImportarComponent } from './importar/importar.component';
@@ -36,8 +36,6 @@ export class PlanificadorPage implements OnInit {
   protected readonly seleccionados = signal<Record<string, string[]>>({});
   protected readonly resultado = signal('');
   protected readonly problemasSintaxis = signal<string[]>([]);
-  protected readonly textoRevision = signal('');
-  protected readonly problemasRevision = signal(revisarTextoLocal(''));
   /** Texto escrito en el input de temas personalizados, por área. */
   protected readonly nuevosTemas = signal<Record<string, string>>({});
 
@@ -264,10 +262,6 @@ export class PlanificadorPage implements OnInit {
     this.resultado.set('');
     this.storage.capturarDatos(this.formulario.getRawValue());
     this.storage.guardarDiferido();
-  }
-
-  protected revisarRedaccion(): void {
-    this.problemasRevision.set(revisarTextoLocal(this.textoRevision()));
   }
 
   protected exportarProyecto(): void {
