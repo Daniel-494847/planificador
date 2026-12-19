@@ -59,12 +59,12 @@ export class AuthService {
   private mensajeError(e: unknown): string {
     const code = (e as { code?: string })?.code ?? '';
     const mapa: Record<string, string> = {
-      'auth/invalid-credential': 'Correo o contrase?a incorrectos.',
+      'auth/invalid-credential': 'Correo o contraseña incorrectos.',
       'auth/user-not-found': 'No existe una cuenta con ese correo.',
-      'auth/wrong-password': 'Contrase?a incorrecta.',
-      'auth/email-already-in-use': 'Ese correo ya est? registrado.',
-      'auth/weak-password': 'La contrase?a debe tener al menos 6 caracteres.',
-      'auth/invalid-email': 'El correo no es v?lido.',
+      'auth/wrong-password': 'Contraseña incorrecta.',
+      'auth/email-already-in-use': 'Ese correo ya está registrado.',
+      'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
+      'auth/invalid-email': 'El correo no es válido.',
       'auth/popup-closed-by-user': 'Se cerr? la ventana de Google.',
     };
     return mapa[code] ?? 'No se pudo completar la autenticación.';

@@ -17,15 +17,15 @@
               <label class="form-label" for="correo">Correo</label>
               <input id="correo" type="email" class="form-control" formControlName="correo" autocomplete="email" placeholder="correo@ejemplo.com" />
               @if (form.controls.correo.touched && form.controls.correo.invalid) {
-                <div class="text-danger small mt-1">Ingresa un correo v?lido.</div>
+                <div class="text-danger small mt-1">Ingresa un correo válido.</div>
               }
             </div>
 
             <div class="mb-3">
-              <label class="form-label" for="contrasena">Contrase?a</label>
-              <input id="contrasena" type="password" class="form-control" formControlName="contrasena" autocomplete="current-password" placeholder="M?nimo 6 caracteres" />
+              <label class="form-label" for="contrasena">Contraseña</label>
+              <input id="contrasena" type="password" class="form-control" formControlName="contrasena" autocomplete="current-password" placeholder="Mínimo 6 caracteres" />
               @if (form.controls.contrasena.touched && form.controls.contrasena.invalid) {
-                <div class="text-danger small mt-1">La contrase?a debe tener al menos 6 caracteres.</div>
+                <div class="text-danger small mt-1">La contraseña debe tener al menos 6 caracteres.</div>
               }
             </div>
 
@@ -43,7 +43,7 @@
           <hr class="my-4" />
 
           <button type="button" class="btn btn-link w-100 text-decoration-none" (click)="alternarModo()">
-            {{ modoRegistro() ? '?Ya tienes cuenta? Inicia sesión' : '?No tienes cuenta? Reg?strate' }}
+            {{ modoRegistro() ? '¿Ya tienes cuenta? Inicia sesión' : '¿No tienes cuenta? Regístrate' }}
           </button>
         </div>
       </div>
