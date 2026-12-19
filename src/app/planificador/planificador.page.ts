@@ -331,6 +331,23 @@ export class PlanificadorPage implements OnInit {
       : `Configuraci?n guardada. Sin API key (se intentar? Firebase AI). Modelo: ${this.gemini.model()}.`);
   }
 
+  private extraerHtmlPdc(respuesta: string, original: string): string {
+    let html = (respuesta || '').trim();
+    // quitar fences markdown si vienen
+    html = html.replace(/^```html\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
+    // si la IA devolvi? HTML con tabla, usarlo
+    if (/<table[\s>]/i.test(html) && /<\/(table|div|body)>/i.test(html)) {
+      return html;
+    }
+    // si devolvi? algo con etiquetas HTML razonables
+    if (/<(p|div|table|br|strong|h\d)[\s>]/i.test(html) && html.length > 100) {
+      return html;
+    }
+    // fallback: mostrar texto mejorado como contenido legible sin perder el original
+    const seguro = html.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+    return `<div class="alert alert-info mb-2"><strong>PDC mejorado con IA:</strong></div><div class="p-2">${seguro}</div>`;
+  }
+
   protected guardarAprendizajeIa(): void {
     const nota = this.notaAprendizajeInput().trim();
     if (!nota) {
@@ -353,7 +370,8 @@ export class PlanificadorPage implements OnInit {
       this.avisos.error('Genera un PDC antes de mejorarlo con IA.');
       return;
     }
-    const textoPlano = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 12000);
+    // Enviar HTML (con estructura de tabla) para que la IA aplique cambios directamente sobre el PDC.
+    const fuente = html.length > 18000 ? html.slice(0, 18000) : html;
     const seleccion = this.obtenerSeleccionados();
     const listaContenidos = Object.entries(seleccion)
       .map(([area, items]) => `- ${area}: ${items.join(' | ')}`)
@@ -364,18 +382,19 @@ export class PlanificadorPage implements OnInit {
       '## CONTEXTO DEL DOCUMENTO ACTUAL',
       'Mejora y completa el siguiente PDC generado por el sistema, aplicando estrictamente el prompt maestro anterior.',
       'Mant?n los datos institucionales/fechas del documento original. No inventes datos.',
+      'Aplica los cambios directamente sobre el PDC (no des un resumen aparte).',
       '',
       '## CONTENIDOS SELECCIONADOS (base)',
       listaContenidos || '- (sin lista detectada)',
       '',
-      '## FORMATO DE SALIDA',
-      'Devuelve el PDC mejorado en texto claro y estructurado (manteniendo secciones/semanas/momentos/criterios), listo para copiar.'
+      '## FORMATO DE SALIDA (IMPORTANTE)',
+      'Devuelve ?NICAMENTE el PDC mejorado en HTML v?lido, manteniendo la estructura de tablas/celdas/filas (<table>, <tr>, <td>, <th>, <p>, <strong>, <br>) del documento original.',
+      'No incluyas explicaciones, ni markdown, ni bloques ```html. Solo el HTML del PDC listo para insertar.'
     ].join('\n');
     try {
-      const mejorado = await this.gemini.mejorarTexto(textoPlano, instruccion);
-      // Mostrar como texto mejorado en un bloque simple dentro del resultado
-      const bloque = `<div class="alert alert-info"><strong>Versi?n mejorada con IA (Gemini):</strong><p style="white-space:pre-wrap;margin-top:8px;">${mejorado.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</p></div>`;
-      this.resultado.set(bloque + html);
+      const mejorado = await this.gemini.mejorarTexto(fuente, instruccion);
+      const htmlMejorado = this.extraerHtmlPdc(mejorado, html);
+      this.resultado.set(htmlMejorado);
       this.avisos.ok(automatico ? 'PDC generado y mejorado con IA.' : 'Texto mejorado con Gemini.');
     } catch {
       if (automatico) {
