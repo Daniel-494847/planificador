@@ -6,8 +6,8 @@ export const environment = {
     projectId: "planificador-6896b",
     storageBucket: "planificador-6896b.firebasestorage.app",
     messagingSenderId: "851458606021",
-    appId: "1:851458606021:web:cebeb80549e261981d01ac",
-    measurementId: "G-WJG0L341CX"
+    appId: "1:851458606021:web:8cb1455288b921481d01ac",
+    measurementId: "G-DRK5BJCYF6"
   },
   geminiApiKey: ''
 };
