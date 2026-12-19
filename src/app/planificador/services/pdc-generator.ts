@@ -227,11 +227,19 @@ function generarMomentosEspecificos(area: string, contenido: string, semana: num
             const idx = (base + Math.floor(Math.random() * 2)) % 4;
             const contenidoTxt = (contenido || 'el contenido del mes');
             const reemplazar = (txt: string) => String(txt || '').replace(/\{contenido\}/g, contenidoTxt);
+            const asegurarContenido = (txt: string) => {
+                const base = reemplazar(txt);
+                const norm = normalizarTexto(base);
+                const clave = normalizarTexto(contenidoTxt);
+                if (!clave || norm.includes(clave)) return base;
+                const limpio = base.trim().replace(/[.]+$/, '');
+                return `${limpio}, desarrollando de manera articulada el contenido "${contenidoTxt}".`;
+            };
             return {
-                practica: reemplazar(p.practica[idx] || p.practica[0]),
-                teoria: reemplazar(p.teoria[idx] || p.teoria[0]),
-                produccion: reemplazar(p.produccion[idx] || p.produccion[0]),
-                valoracion: reemplazar(p.valoracion[idx] || p.valoracion[0])
+                practica: asegurarContenido(p.practica[idx] || p.practica[0]),
+                teoria: asegurarContenido(p.teoria[idx] || p.teoria[0]),
+                produccion: asegurarContenido(p.produccion[idx] || p.produccion[0]),
+                valoracion: asegurarContenido(p.valoracion[idx] || p.valoracion[0])
             };
         }
 
