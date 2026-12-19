@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AvisoService } from '../shared/aviso.service';
 import { AuthService } from '../services/auth.service';
 import { PlanificadorService } from '../services/planificador-firestore.service';
+import { GeminiService } from '../services/gemini.service';
 import { patData } from './data/pat.data';
 import { ExportService } from './services/export.service';
 import { StorageService } from './services/storage.service';
@@ -34,6 +35,7 @@ export class PlanificadorPage implements OnInit {
   private readonly avisos = inject(AvisoService);
   protected readonly auth = inject(AuthService);
   private readonly planificadorFs = inject(PlanificadorService);
+  protected readonly gemini = inject(GeminiService);
   protected readonly guardandoNube = signal(false);
 
   protected readonly cargando = signal(true);
@@ -313,6 +315,25 @@ export class PlanificadorPage implements OnInit {
 
   protected async cerrarSesion(): Promise<void> {
     await this.auth.cerrarSesion();
+  }
+
+  protected async mejorarConGemini(): Promise<void> {
+    const html = this.resultado();
+    if (!html) {
+      this.avisos.error('Genera un PDC antes de mejorarlo con IA.');
+      return;
+    }
+    const textoPlano = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 12000);
+    const instruccion = 'Mejora la redacci?n pedag?gica del siguiente PDC boliviano. Mant?n la estructura (Pr?ctica, Teor?a, Valoraci?n, Producci?n, SER/SABER/HACER), respeta el contenido seleccionado de cada semana y no inventes datos. Devuelve el texto mejorado en espa?ol claro y formal.';
+    try {
+      const mejorado = await this.gemini.mejorarTexto(textoPlano, instruccion);
+      // Mostrar como texto mejorado en un bloque simple dentro del resultado
+      const bloque = `<div class="alert alert-info"><strong>Versi?n mejorada con IA (Gemini):</strong><p style="white-space:pre-wrap;margin-top:8px;">${mejorado.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</p></div>`;
+      this.resultado.set(bloque + html);
+      this.avisos.ok('Texto mejorado con Gemini.');
+    } catch {
+      this.avisos.error(this.gemini.error() || 'No se pudo mejorar con Gemini.');
+    }
   }
 
   private async cargarDesdeNube(): Promise<void> {

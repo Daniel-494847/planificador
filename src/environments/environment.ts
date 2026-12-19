@@ -8,5 +8,6 @@ export const environment = {
     messagingSenderId: "851458606021",
     appId: "1:851458606021:web:cebeb80549e261981d01ac",
     measurementId: "G-WJG0L341CX"
-  }
+  },
+  geminiApiKey: ''
 };
