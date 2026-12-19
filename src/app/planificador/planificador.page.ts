@@ -37,6 +37,7 @@ export class PlanificadorPage implements OnInit {
   private readonly planificadorFs = inject(PlanificadorService);
   protected readonly gemini = inject(GeminiService);
   protected readonly guardandoNube = signal(false);
+  protected readonly geminiKeyInput = signal('');
 
   protected readonly cargando = signal(true);
   protected readonly trimestre = signal('1');
@@ -315,6 +316,12 @@ export class PlanificadorPage implements OnInit {
 
   protected async cerrarSesion(): Promise<void> {
     await this.auth.cerrarSesion();
+  }
+
+  protected guardarGeminiKey(): void {
+    this.gemini.guardarApiKey(this.geminiKeyInput());
+    this.geminiKeyInput.set('');
+    this.avisos.ok(this.gemini.tieneApiKey() ? 'API key de Gemini guardada.' : 'API key de Gemini eliminada.');
   }
 
   protected async mejorarConGemini(): Promise<void> {

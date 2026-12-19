@@ -261,6 +261,26 @@
       }
     </div>
 
+    <!-- ============ IA GEMINI ============ -->
+    <section class="card mb-4">
+      <div class="card-body">
+        <h2 class="card-title h6 text-primary mb-2">IA (Gemini)</h2>
+        <p class="text-muted small mb-2">
+          Estado: <strong>{{ gemini.tieneApiKey() ? 'API key configurada' : 'sin API key (intentar? Firebase AI)' }}</strong>
+        </p>
+        <div class="d-flex flex-wrap gap-2 align-items-end">
+          <div style="min-width:280px;flex:1;">
+            <label class="form-label small mb-1" for="geminiKey">API key de Gemini</label>
+            <input id="geminiKey" type="password" class="form-control" [value]="geminiKeyInput()"
+              (input)="geminiKeyInput.set($any($event.target).value)" placeholder="Pega tu API key de Gemini" />
+          </div>
+          <button type="button" class="btn btn-outline-primary" (click)="guardarGeminiKey()">Guardar API key</button>
+          <a class="btn btn-link btn-sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Obtener API key</a>
+        </div>
+        <small class="text-muted">La clave se guarda solo en este navegador (localStorage).</small>
+      </div>
+    </section>
+
     <!-- ============ RESULTADO ============ -->
     @if (resultado()) {
       <section class="card mb-4 resultado">
