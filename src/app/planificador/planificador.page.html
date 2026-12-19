@@ -245,8 +245,8 @@
 
     <!-- ============ ACCIONES ============ -->
     <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
-      <button type="button" class="btn btn-primary px-4" (click)="generarPDC()">
-        Generar PDC
+      <button type="button" class="btn btn-primary px-4" (click)="generarPDC()" [disabled]="gemini.cargando()">
+        {{ gemini.cargando() ? 'Generando con IA...' : 'Generar PDC' }}
       </button>
       <button type="button" class="btn btn-secondary" (click)="limpiar()">Limpiar</button>
       <button type="button" class="btn btn-outline-secondary" (click)="exportarProyecto()">
@@ -324,7 +324,7 @@
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h2 class="card-title h5 text-primary mb-0">PDC generado</h2>
             <div class="d-flex gap-2 flex-wrap">
-              <button type="button" class="btn btn-primary" (click)="mejorarConGemini()" [disabled]="gemini.cargando()">
+              <button type="button" class="btn btn-primary" (click)="mejorarConGemini()" [disabled]="gemini.cargando()" [disabled]="gemini.cargando()">
                 {{ gemini.cargando() ? 'Mejorando con IA?' : 'Mejorar con IA (Gemini)' }}
               </button>
               <button type="button" class="btn btn-success" (click)="imprimir()">

@@ -156,7 +156,7 @@ export class PlanificadorPage implements OnInit {
     window.print();
   }
 
-  protected generarPDC(): void {
+  protected async generarPDC(): Promise<void> {
     const trim = this.trimestre();
     const seleccion = this.obtenerSeleccionados();
     if (!Object.keys(seleccion).length) {
@@ -190,8 +190,9 @@ export class PlanificadorPage implements OnInit {
 
     this.resultado.set(resultado.html);
     this.problemasSintaxis.set(resultado.problemas);
-    this.avisos.ok('PDC generado correctamente.');
+    this.avisos.ok('PDC generado. Mejorando con IA...');
     setTimeout(() => document.getElementById('resultado')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    await this.mejorarConGemini(true);
   }
 
   /** Une los contenidos marcados con los temas personalizados del trimestre. */
@@ -345,7 +346,7 @@ export class PlanificadorPage implements OnInit {
     this.avisos.ok('Memoria de aprendizaje de IA limpiada.');
   }
 
-  protected async mejorarConGemini(): Promise<void> {
+  protected async mejorarConGemini(automatico = false): Promise<void> {
     const html = this.resultado();
     if (!html) {
       this.avisos.error('Genera un PDC antes de mejorarlo con IA.');
@@ -369,9 +370,13 @@ export class PlanificadorPage implements OnInit {
       // Mostrar como texto mejorado en un bloque simple dentro del resultado
       const bloque = `<div class="alert alert-info"><strong>Versi?n mejorada con IA (Gemini):</strong><p style="white-space:pre-wrap;margin-top:8px;">${mejorado.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</p></div>`;
       this.resultado.set(bloque + html);
-      this.avisos.ok('Texto mejorado con Gemini.');
+      this.avisos.ok(automatico ? 'PDC generado y mejorado con IA.' : 'Texto mejorado con Gemini.');
     } catch {
-      this.avisos.error(this.gemini.error() || 'No se pudo mejorar con Gemini.');
+      if (automatico) {
+        this.avisos.error((this.gemini.error() || 'No se pudo mejorar con IA.') + ' Se muestra el PDC generado sin IA.');
+      } else {
+        this.avisos.error(this.gemini.error() || 'No se pudo mejorar con Gemini.');
+      }
     }
   }
 
