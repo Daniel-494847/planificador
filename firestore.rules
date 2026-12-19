@@ -1,0 +1,47 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isValidEstado(estado) {
+      return estado is map
+        && estado.keys().hasOnly(['version', 'datos', 'manual', 'seleccionados'])
+        && estado.version is int
+        && estado.datos is map
+        && estado.manual is map
+        && estado.seleccionados is map;
+    }
+
+    function isValidPlanificador() {
+      return request.resource.data.keys().hasOnly(['uid', 'estado', 'createdAt', 'updatedAt'])
+        && request.resource.data.uid is string
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int
+        && isValidEstado(request.resource.data.estado);
+    }
+
+    match /planificadores/{docId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if signedIn()
+        && isValidPlanificador();
+
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && isValidPlanificador()
+        && request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Denegar todo lo dem?s por defecto.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

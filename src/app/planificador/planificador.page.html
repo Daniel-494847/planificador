@@ -4,16 +4,24 @@
     <span>Cargando planificador…</span>
   </main>
 } @else {
-  <header class="cabecera">
-    <div class="d-flex align-items-center gap-3">
-      <span class="logo-pdc">PDC</span>
-      <div>
-        <h1 class="h3 mb-1">Generador de Plan de Desarrollo Curricular</h1>
-        <p class="mb-0 opacity-75">
-          Unidad educativa: <strong>{{ encabezado().unidad }}</strong> ·
-          {{ encabezado().curso }} · {{ encabezado().gestion }} ·
-          {{ encabezado().distrito }}
-        </p>
+    <header class="cabecera">
+    <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap">
+      <div class="d-flex align-items-center gap-3">
+        <span class="logo-pdc">PDC</span>
+        <div>
+          <h1 class="h3 mb-1">Generador de Plan de Desarrollo Curricular</h1>
+          <p class="mb-0 opacity-75">
+            Unidad educativa: <strong>{{ encabezado().unidad }}</strong> ?
+            {{ encabezado().curso }} ? {{ encabezado().gestion }} ?
+            {{ encabezado().distrito }}
+          </p>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2 text-end">
+        @if (auth.user(); as usuario) {
+          <span class="small opacity-75">{{ usuario.email }}</span>
+        }
+        <button type="button" class="btn btn-outline-light btn-sm" (click)="cerrarSesion()">Cerrar sesi?n</button>
       </div>
     </div>
   </header>

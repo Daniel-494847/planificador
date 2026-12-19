@@ -9,6 +9,8 @@ import {
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AvisoService } from '../shared/aviso.service';
+import { AuthService } from '../services/auth.service';
+import { PlanificadorService } from '../services/planificador-firestore.service';
 import { patData } from './data/pat.data';
 import { ExportService } from './services/export.service';
 import { StorageService } from './services/storage.service';
@@ -30,6 +32,9 @@ export class PlanificadorPage implements OnInit {
   protected readonly storage = inject(StorageService);
   private readonly exportar = inject(ExportService);
   private readonly avisos = inject(AvisoService);
+  protected readonly auth = inject(AuthService);
+  private readonly planificadorFs = inject(PlanificadorService);
+  protected readonly guardandoNube = signal(false);
 
   protected readonly cargando = signal(true);
   protected readonly trimestre = signal('1');
@@ -156,6 +161,7 @@ export class PlanificadorPage implements OnInit {
     const datos = this.formulario.getRawValue();
     this.storage.capturarDatos(datos);
     void this.storage.guardar();
+    void this.guardarEnNube();
 
     const resultado = generarPdc({
       trimestre: trim,
@@ -303,6 +309,44 @@ export class PlanificadorPage implements OnInit {
     if (datos.curso) partes.push('Curso: ' + datos.curso);
     if (datos.proyectoSP) partes.push('Proyecto socio-productivo: ' + datos.proyectoSP);
     return partes.join(' · ');
+  }
+
+  protected async cerrarSesion(): Promise<void> {
+    await this.auth.cerrarSesion();
+  }
+
+  private async cargarDesdeNube(): Promise<void> {
+    const uid = this.auth.uid();
+    if (!uid) return;
+    try {
+      const doc = await this.planificadorFs.obtenerPorUid(uid);
+      if (doc?.estado) {
+        this.storage.estado.set({
+          version: 2,
+          datos: doc.estado.datos ?? {},
+          manual: doc.estado.manual ?? {},
+          seleccionados: doc.estado.seleccionados ?? {},
+        } as any);
+        this.formulario.patchValue(this.storage.estado().datos as any);
+        this.storage.ultimoGuardado.set('Sincronizado con Firebase');
+      }
+    } catch {
+      this.avisos.error('No se pudo cargar tu planificador desde Firebase.');
+    }
+  }
+
+  private async guardarEnNube(): Promise<void> {
+    const uid = this.auth.uid();
+    if (!uid) return;
+    this.guardandoNube.set(true);
+    try {
+      await this.planificadorFs.guardarEstado(uid, this.storage.estado() as any);
+      this.storage.ultimoGuardado.set(new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) + ' (nube)');
+    } catch {
+      this.avisos.error('No se pudo guardar en Firebase (se guard? localmente).');
+    } finally {
+      this.guardandoNube.set(false);
+    }
   }
 
   protected async cargarEstado(): Promise<void> {
