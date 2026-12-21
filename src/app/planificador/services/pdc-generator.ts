@@ -621,12 +621,46 @@ export function validarSintaxisPDC(html: string): string[] {
             if (/\$\{/.test(html)) {
                 problemas.push('Quedan expresiones ${...} sin interpolar en el HTML.');
             }
-            const tablasAbiertas = (html.match(/<table/g) || []).length;
-            const tablasCerradas = (html.match(/<\/table>/g) || []).length;
+            const tablasAbiertas = (html.match(/<table\b/gi) || []).length;
+            const tablasCerradas = (html.match(/<\/table\s*>/gi) || []).length;
             if (tablasAbiertas !== tablasCerradas) {
                 problemas.push(`Estructura de tablas inconsistente (${tablasAbiertas} abiertas vs ${tablasCerradas} cerradas).`);
             }
             return problemas;
+        }
+
+        /**
+         * Equilibra las etiquetas <table> del HTML generado por la IA.
+         *
+         * Gemini suele omitir el cierre de la última tabla (o escribirlo con
+         * espacios, p. ej. `</table >`). El navegador corrige eso al renderizar,
+         * pero la validación lo rechazaba y bloqueaba la generación. Aquí se
+         * añaden los cierres que faltan o se quitan los sobrantes antes de
+         * validar/guardar el documento.
+         */
+        export function repararTablasPDC(html: string): string {
+            if (!html) return html;
+
+            const abiertas = (html.match(/<table\b/gi) || []).length;
+            const cerradas = (html.match(/<\/table\s*>/gi) || []).length;
+            if (abiertas === cerradas) return html;
+
+            if (abiertas > cerradas) {
+                // Faltan cierres: se añaden al final (la tabla sin cerrar es la última).
+                return html + '\n' + '</table>\n'.repeat(abiertas - cerradas);
+            }
+
+            // Sobran cierres: se eliminan los excedentes contando desde el final.
+            const quitar = cerradas - abiertas;
+            const partes = html.split(/(<\/table\s*>)/gi);
+            let quitados = 0;
+            for (let i = partes.length - 1; i >= 0 && quitados < quitar; i--) {
+                if (/^<\/table\s*>$/i.test(partes[i])) {
+                    partes[i] = '';
+                    quitados++;
+                }
+            }
+            return partes.join('');
         }
 
         

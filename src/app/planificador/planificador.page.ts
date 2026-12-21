@@ -18,7 +18,7 @@ import { ExportService } from './services/export.service';
 import { StorageService } from './services/storage.service';
 import { normalizarTexto } from './services/classifier';
 import { escaparHTML, nombreGestion, nombreUnidadLargo } from './services/util';
-import { validarSintaxisPDC } from './services/pdc-generator';
+import { repararTablasPDC, validarSintaxisPDC } from './services/pdc-generator';
 import { ImportarComponent } from './importar/importar.component';
 import type { TemaManual } from '../core/models';
 
@@ -232,7 +232,10 @@ export class PlanificadorPage implements OnInit {
 
     try {
       const respuesta = await this.gemini.generarTexto(PROMPT_MAESTRO_PDC, entrada);
-      const html = this.completarDatosLocales(this.extraerHtmlPdc(respuesta), datosLocales);
+      const htmlExtraido = this.completarDatosLocales(this.extraerHtmlPdc(respuesta), datosLocales);
+      // La IA puede omitir algún </table>. Se equilibra antes de validar para
+      // que un cierre faltante no bloquee la generación del PDC.
+      const html = repararTablasPDC(htmlExtraido);
       const problemas = validarSintaxisPDC(html);
       if (problemas.length) throw new Error(problemas.join(' '));
 

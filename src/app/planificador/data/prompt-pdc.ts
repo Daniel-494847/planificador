@@ -26,4 +26,8 @@ Incluye:
 7. Los criterios SER, SABER y HACER deben ser mensuales, no repetirse en cada fila semanal.
 8. La adaptación curricular solicitada, si corresponde.
 
-Antes de responder, verifica que estén las cuatro semanas, los cuatro momentos en cada una, todas las áreas y contenidos solicitados, los periodos, los criterios y las etiquetas HTML cerradas.`;
+CIERRE DE TABLAS (obligatorio)
+- Cada etiqueta de apertura <table> debe tener su correspondiente </table> exacto, sin espacios ni atributos en el cierre.
+- No dejes ninguna tabla sin cerrar y no escribas cierres de tabla de más.
+
+Antes de responder, verifica que estén las cuatro semanas, los cuatro momentos en cada una, todas las áreas y contenidos solicitados, los periodos, los criterios y que el número de etiquetas <table> y </table> coincida exactamente.`;
