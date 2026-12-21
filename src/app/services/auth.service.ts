@@ -65,7 +65,7 @@ export class AuthService {
       'auth/email-already-in-use': 'Ese correo ya está registrado.',
       'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
       'auth/invalid-email': 'El correo no es válido.',
-      'auth/popup-closed-by-user': 'Se cerr? la ventana de Google.',
+      'auth/popup-closed-by-user': 'Se cerró la ventana de Google.',
     };
     return mapa[code] ?? 'No se pudo completar la autenticación.';
   }

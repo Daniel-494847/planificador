@@ -10,9 +10,9 @@ const DEFAULT_MODEL = 'gemini-flash-latest';
 const DEFAULT_API_VERSION = 'v1beta';
 const MAX_MEMORY_ITEMS = 8;
 const DEFAULT_MEMORY = [
-  'Distribuir los contenidos seleccionados en 4 semanas; si no caben, crear subtemas seg?n el tema principal.',
+  'Distribuir los contenidos seleccionados en 4 semanas; si no caben, crear subtemas según el tema principal.',
   'En la columna de contenidos/actividades indicar el subtema o contenido trabajado en cada semana.',
-  'Usar redacci?n formal pedag?gica, clara y coherente en espa?ol (Bolivia).'
+  'Usar redacción formal pedagógica, clara y coherente en español (Bolivia).'
 ];
 
 @Injectable({ providedIn: 'root' })

@@ -17,7 +17,7 @@ export const appConfig: ApplicationConfig = {
     provideAppCheck(() => {
       const selfAny = self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean | string };
       // Debug en pruebas. Registra el token debug en Firebase Console > App Check.
-      // Para producci?n usa tu site key real de reCAPTCHA v3 y quita la l?nea debug.
+      // Para producción usa tu site key real de reCAPTCHA v3 y quita la línea debug.
       selfAny.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
       return initializeAppCheck(undefined as any, {
         provider: new ReCaptchaV3Provider('00000000-0000-0000-0000-000000000000'),

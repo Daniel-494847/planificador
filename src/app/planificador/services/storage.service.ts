@@ -3,7 +3,8 @@ import type { CamposFormulario, DatosCursoPdc, EstadoPdc, TemaManual } from '../
 import { normalizarTexto } from './classifier';
 
 const ESTADO_KEY_BASE = 'pdc_estado_v2';
-const ESTADO_VERSION = 2;
+export const ESTADO_VERSION = 4;
+const VERSION_SELECCION_TEMAS_MANUALES = 3;
 
 export const CAMPOS_FORMULARIO = [
   'trimestre',
@@ -89,13 +90,28 @@ function sanearSeleccionados(seleccionados: unknown): EstadoPdc['seleccionados']
         .filter((valor): valor is string => typeof valor === 'string' && !!valor.trim())
         .slice(0, 500)
         .map((valor) => valor.trim().slice(0, 400));
-      if (contenidos.length) areasLimpias[area] = contenidos;
+      areasLimpias[area] = contenidos;
     }
 
     if (Object.keys(areasLimpias).length) salida[trim] = areasLimpias;
   }
 
   return salida;
+}
+
+function incluirTemasManualesEnSeleccion(
+  manual: EstadoPdc['manual'],
+  seleccionados: EstadoPdc['seleccionados']
+): void {
+  for (const [trim, areas] of Object.entries(manual)) {
+    const seleccionadosPorArea = seleccionados[trim] ?? {};
+    for (const [area, temas] of Object.entries(areas)) {
+      seleccionadosPorArea[area] = [
+        ...new Set([...(seleccionadosPorArea[area] ?? []), ...temas.map((tema) => tema.texto)]),
+      ];
+    }
+    seleccionados[trim] = seleccionadosPorArea;
+  }
 }
 
 function sanearPat(pat: unknown): DatosCursoPdc['pat'] {
@@ -137,12 +153,24 @@ function sanearCursos(cursos: unknown): Record<string, DatosCursoPdc> {
 export function sanearEstado(guardado: unknown): EstadoPdc {
   if (!guardado || typeof guardado !== 'object') return estadoVacio();
   const g = guardado as Partial<EstadoPdc>;
+  const manual = sanearManual(g.manual);
+  const seleccionados = sanearSeleccionados(g.seleccionados);
+  const cursos = sanearCursos(g.cursos);
+  const versionGuardada = Number(g.version) || 0;
+  if (versionGuardada < VERSION_SELECCION_TEMAS_MANUALES) {
+    incluirTemasManualesEnSeleccion(manual, seleccionados);
+    for (const datosCurso of Object.values(cursos)) {
+      incluirTemasManualesEnSeleccion(datosCurso.manual, datosCurso.seleccionados);
+    }
+  }
+  const datos = sanearDatos(g.datos);
+  if (versionGuardada < ESTADO_VERSION) datos['gestion'] = '2027';
   return {
     version: ESTADO_VERSION,
-    datos: sanearDatos(g.datos),
-    manual: sanearManual(g.manual),
-    seleccionados: sanearSeleccionados(g.seleccionados),
-    cursos: sanearCursos(g.cursos),
+    datos,
+    manual,
+    seleccionados,
+    cursos,
   };
 }
 
@@ -213,7 +241,7 @@ export class StorageService {
     const mapa: Record<string, string[]> = {};
     for (const [area, valores] of Object.entries(seleccionados || {})) {
       const limpios = (valores || []).filter((v) => typeof v === 'string' && v.trim());
-      if (limpios.length) mapa[area] = limpios;
+      mapa[area] = limpios;
     }
     this.actualizarCurso(curso, (datos) => ({
       ...datos,

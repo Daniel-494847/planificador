@@ -13,9 +13,10 @@ import { AuthService } from '../services/auth.service';
 import { PlanificadorService } from '../services/planificador-firestore.service';
 import { GeminiService } from '../services/gemini.service';
 import { patDataPorCurso } from './data/cursos';
+import { AREAS_NOMBRES } from './data/pat.data';
 import { PROMPT_MAESTRO_PDC } from './data/prompt-pdc';
 import { ExportService } from './services/export.service';
-import { StorageService } from './services/storage.service';
+import { ESTADO_VERSION, sanearEstado, StorageService } from './services/storage.service';
 import { normalizarTexto } from './services/classifier';
 import { escaparHTML, nombreGestion, nombreUnidadLargo } from './services/util';
 import { repararTablasPDC, validarSintaxisPDC } from './services/pdc-generator';
@@ -78,12 +79,24 @@ export class PlanificadorPage implements OnInit {
     ],
   });
 
-  protected readonly areas = computed(() =>
-    Object.entries(
+  protected readonly areas = computed(() => {
+    const contenidos =
       this.storage.contenidosPat(this.cursoActual(), this.trimestre()) ??
-        patDataPorCurso[this.cursoActual()]?.[this.trimestre()]?.areas ??
-        {}
-    )
+      patDataPorCurso[this.cursoActual()]?.[this.trimestre()]?.areas ??
+      {};
+    const temasManuales =
+      this.storage.manualDelCurso(this.cursoActual())[this.trimestre()] ?? {};
+    const nombresAreas = new Set([
+      ...AREAS_NOMBRES,
+      ...Object.keys(contenidos),
+      ...Object.keys(temasManuales),
+    ]);
+    return [...nombresAreas].map(
+      (area): [string, string[]] => [area, contenidos[area] ?? []]
+    );
+  });
+  protected readonly hayContenidosPat = computed(() =>
+    this.areas().some(([, contenidos]) => contenidos.length > 0)
   );
 
   /** Datos del formulario en formato plano, para el encabezado. */
@@ -103,14 +116,18 @@ export class PlanificadorPage implements OnInit {
 
   /** Resumen de contenidos del PAT y temas personalizados marcados. */
   protected readonly resumenContenidos = computed(() => {
-    const marcados = Object.values(this.seleccionados()).reduce(
+    const seleccion = this.seleccionados();
+    const marcados = Object.values(seleccion).reduce(
       (total, lista) => total + lista.length,
       0
     );
-    const manuales = Object.values(
-      this.storage.manualDelCurso(this.cursoActual())[this.trimestre()] ?? {}
-    ).reduce((total, lista) => total + (Array.isArray(lista) ? lista.length : 0), 0);
-    return `${marcados} contenido(s) del PAT y ${manuales} tema(s) personalizado(s).`;
+    const manuales = this.storage.manualDelCurso(this.cursoActual())[this.trimestre()] ?? {};
+    const marcadosManuales = Object.entries(manuales).reduce(
+      (total, [area, temas]) =>
+        total + temas.filter((tema) => seleccion[area]?.includes(tema.texto)).length,
+      0
+    );
+    return `${marcados} contenido(s) seleccionado(s), incluidos ${marcadosManuales} tema(s) personalizado(s).`;
   });
 
   ngOnInit(): void {
@@ -151,6 +168,15 @@ export class PlanificadorPage implements OnInit {
   protected todosSeleccionados(area: string, contenidos: string[]): boolean {
     const lista = this.seleccionados()[area] ?? [];
     return contenidos.length > 0 && contenidos.every((contenido) => lista.includes(contenido));
+  }
+
+  protected contenidosDeArea(area: string, contenidosPat: string[]): string[] {
+    return [
+      ...new Set([
+        ...contenidosPat,
+        ...this.temasDe(area).map((tema) => tema.texto),
+      ]),
+    ];
   }
 
   protected alternarTodos(area: string, contenidos: string[], marcados: boolean): void {
@@ -207,7 +233,16 @@ export class PlanificadorPage implements OnInit {
       curso: this.cursoActual(),
       trimestre: trim,
       adaptacion: datos.adaptacion,
-      periodosPorSemana: 5,
+      periodosPorArea: Object.fromEntries(
+        Object.keys(seleccion).map((area) => [
+          area,
+          area === 'Técnica Tecnológica'
+            ? 3
+            : area === 'Valores, Espiritualidades y Religiones'
+              ? 1
+              : 2,
+        ])
+      ),
       contenidosPorArea: seleccion,
       semanasAsignadas: Object.fromEntries(
         Object.entries(semanasAsignadas).map(([area, temas]) => [
@@ -259,15 +294,6 @@ export class PlanificadorPage implements OnInit {
     for (const [area, contenidos] of Object.entries(this.seleccionados())) {
       if (contenidos.length) mapa[area] = [...contenidos];
     }
-
-    const manual = this.storage.manualDelCurso(this.cursoActual())[this.trimestre()] ?? {};
-    for (const [area, temas] of Object.entries(manual)) {
-      const lista = new Set(mapa[area] ?? []);
-      for (const tema of temas) {
-        if (normalizarTexto(tema.texto)) lista.add(tema.texto);
-      }
-      if (lista.size) mapa[area] = [...lista];
-    }
     return mapa;
   }
 
@@ -281,24 +307,59 @@ export class PlanificadorPage implements OnInit {
   }
 
   protected agregarTemaManual(area: string): void {
-    const texto = (this.nuevosTemas()[area] ?? '').trim();
-    if (texto.length < 4) {
-      this.avisos.error('Escribe un tema de al menos 4 caracteres.');
+    const lineas = (this.nuevosTemas()[area] ?? '')
+      .split(/\r?\n/)
+      .map((texto) => texto.trim())
+      .filter(Boolean);
+    if (!lineas.length) {
+      this.avisos.error('Escribe o pega al menos un tema, uno por línea.');
       return;
     }
-    const agregado = this.storage.agregarTemaManual(
-      this.cursoActual(),
-      this.trimestre(),
-      area,
-      texto
-    );
-    this.actualizarNuevoTema(area, '');
-    if (!agregado) {
-      this.avisos.error('Ese tema ya está en ' + area + '.');
+
+    let agregados = 0;
+    let duplicados = 0;
+    const invalidos: string[] = [];
+    const seleccionadosPorArea = new Set(this.seleccionados()[area] ?? []);
+    for (const texto of lineas) {
+      if (texto.length < 4) {
+        invalidos.push(texto);
+        continue;
+      }
+      if (
+        this.storage.agregarTemaManual(
+          this.cursoActual(),
+          this.trimestre(),
+          area,
+          texto
+        )
+      ) {
+        agregados++;
+        seleccionadosPorArea.add(texto);
+      } else {
+        duplicados++;
+      }
+    }
+
+    this.actualizarNuevoTema(area, invalidos.join('\n'));
+    if (agregados) {
+      const mapa = { ...this.seleccionados(), [area]: [...seleccionadosPorArea] };
+      this.seleccionados.set(mapa);
+      this.storage.guardarSeleccion(this.cursoActual(), this.trimestre(), mapa);
+      const resultado = agregados === 1
+        ? `Se agregó 1 tema en ${area}.`
+        : `Se agregaron ${agregados} temas en ${area}.`;
+      const detalles = [
+        duplicados ? `${duplicados} duplicado(s) omitido(s)` : '',
+        invalidos.length ? `${invalidos.length} línea(s) pendiente(s): cada tema debe tener al menos 4 caracteres` : '',
+      ].filter(Boolean);
+      this.avisos.ok(`${resultado}${detalles.length ? ` ${detalles.join('. ')}.` : ''}`);
       return;
     }
-    this.seleccionados.set({ ...this.seleccionados() });
-    this.avisos.ok('Tema personalizado agregado.');
+    if (invalidos.length) {
+      this.avisos.error('Cada tema debe tener al menos 4 caracteres. Las líneas por corregir quedaron en el campo.');
+      return;
+    }
+    this.avisos.error(`Todos los temas ya existen en ${area}.`);
   }
 
   protected cambiarSemanaTema(area: string, id: string, valor: string): void {
@@ -308,8 +369,16 @@ export class PlanificadorPage implements OnInit {
   }
 
   protected eliminarTemaManual(area: string, id: string): void {
+    const tema = this.temasDe(area).find((item) => item.id === id);
     this.storage.eliminarTemaManual(this.cursoActual(), this.trimestre(), area, id);
-    this.seleccionados.set({ ...this.seleccionados() });
+    if (tema) {
+      const mapa = {
+        ...this.seleccionados(),
+        [area]: (this.seleccionados()[area] ?? []).filter((contenido) => contenido !== tema.texto),
+      };
+      this.seleccionados.set(mapa);
+      this.storage.guardarSeleccion(this.cursoActual(), this.trimestre(), mapa);
+    }
   }
 
   protected descargar(): void {
@@ -428,8 +497,8 @@ export class PlanificadorPage implements OnInit {
     this.gemini.guardarConfig(this.geminiKeyInput(), this.geminiModelInput(), this.geminiVersionInput());
     this.geminiKeyInput.set('');
     this.avisos.ok(this.gemini.tieneApiKey()
-      ? `Configuraci?n Gemini guardada (${this.gemini.apiVersion()}/${this.gemini.model()}).`
-      : `Configuraci?n guardada. Sin API key (se intentar? Firebase AI). Modelo: ${this.gemini.model()}.`);
+      ? `Configuración Gemini guardada (${this.gemini.apiVersion()}/${this.gemini.model()}).`
+      : `Configuración guardada. Sin API key (se intentará Firebase AI). Modelo: ${this.gemini.model()}.`);
   }
 
   private extraerHtmlPdc(respuesta: string): string {
@@ -466,7 +535,7 @@ export class PlanificadorPage implements OnInit {
   protected guardarAprendizajeIa(): void {
     const nota = this.notaAprendizajeInput().trim();
     if (!nota) {
-      this.avisos.error('Escribe una regla o correcci?n para que la IA la aprenda.');
+      this.avisos.error('Escribe una regla o corrección para que la IA la aprenda.');
       return;
     }
     this.gemini.guardarAprendizaje(nota);
@@ -485,13 +554,8 @@ export class PlanificadorPage implements OnInit {
     try {
       const doc = await this.planificadorFs.obtenerPorUid(uid);
       if (doc?.estado) {
-        this.storage.estado.set({
-          version: 2,
-          datos: doc.estado.datos ?? {},
-          manual: doc.estado.manual ?? {},
-          seleccionados: doc.estado.seleccionados ?? {},
-          cursos: doc.estado.cursos ?? {},
-        } as any);
+        const requiereMigracion = Number(doc.estado.version) < ESTADO_VERSION;
+        this.storage.estado.set(sanearEstado(doc.estado));
         const datos = this.storage.estado().datos;
         const cursoFormulario = this.descomponerCurso(
           datos['curso'] ?? '',
@@ -504,6 +568,7 @@ export class PlanificadorPage implements OnInit {
           paralelo: cursoFormulario.paralelo,
         } as any);
         this.storage.ultimoGuardado.set('Sincronizado con Firebase');
+        if (requiereMigracion) void this.guardarEnNube();
       }
     } catch {
       this.avisos.error('No se pudo cargar tu planificador desde Firebase.');
@@ -518,7 +583,7 @@ export class PlanificadorPage implements OnInit {
       await this.planificadorFs.guardarEstado(uid, this.storage.estado() as any);
       this.storage.ultimoGuardado.set(new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) + ' (nube)');
     } catch {
-      this.avisos.error('No se pudo guardar en Firebase (se guard? localmente).');
+      this.avisos.error('No se pudo guardar en Firebase (se guardó localmente).');
     } finally {
       this.guardandoNube.set(false);
     }
