@@ -792,7 +792,7 @@ function construirPDC(
                         <td rowspan="4" style="vertical-align:top; color:#000;">
                             ${escaparHTML(objetivoArea)}
                         </td>
-                        <td><strong>SEMANA 1:</strong><br>${semanasCont[0].map(escaparHTML).join('. ')}</td>
+                        <td><strong>semana 1:</strong><br>${semanasCont[0].map(escaparHTML).join('. ')}</td>
                         <td>
                             <div class="momento"><strong>Práctica</strong><br>${escaparHTML(momentos1.practica)}</div>
                             <div class="momento"><strong>Teoría</strong><br>${escaparHTML(momentos1.teoria)}</div>
@@ -816,7 +816,7 @@ function construirPDC(
                     const momentos = generarMomentosEspecificos(area, semanasCont[s].join('; '), s + 1);
                     html += `
                     <tr>
-                        <td><strong>SEMANA ${s + 1}:</strong><br>${semanasCont[s].map(escaparHTML).join('. ')}</td>
+                        <td><strong>semana ${s + 1}:</strong><br>${semanasCont[s].map(escaparHTML).join('. ')}</td>
                         <td>
                             <div class="momento"><strong>Práctica</strong><br>${escaparHTML(momentos.practica)}</div>
                             <div class="momento"><strong>Teoría</strong><br>${escaparHTML(momentos.teoria)}</div>

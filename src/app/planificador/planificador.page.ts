@@ -268,9 +268,10 @@ export class PlanificadorPage implements OnInit {
     try {
       const respuesta = await this.gemini.generarTexto(PROMPT_MAESTRO_PDC, entrada);
       const htmlExtraido = this.completarDatosLocales(this.extraerHtmlPdc(respuesta), datosLocales);
+      const htmlConEtiquetasSemanales = this.normalizarEtiquetasSemanales(htmlExtraido);
       // La IA puede omitir algún </table>. Se equilibra antes de validar para
       // que un cierre faltante no bloquee la generación del PDC.
-      const html = repararTablasPDC(htmlExtraido);
+      const html = repararTablasPDC(htmlConEtiquetasSemanales);
       const problemas = validarSintaxisPDC(html);
       if (problemas.length) throw new Error(problemas.join(' '));
 
@@ -530,6 +531,13 @@ export class PlanificadorPage implements OnInit {
       salida = salida.split(marcador).join(escaparHTML(valor || '[Completar]'));
     }
     return salida;
+  }
+
+  private normalizarEtiquetasSemanales(html: string): string {
+    return html.replace(
+      /(?:<(?:strong|b)\b[^>]*>\s*)?semana\s*([1-4])\s*:(?:\s*<\/(?:strong|b)>)?/gi,
+      (_etiqueta, numero: string) => `<strong>semana ${numero}:</strong>`
+    );
   }
 
   protected guardarAprendizajeIa(): void {

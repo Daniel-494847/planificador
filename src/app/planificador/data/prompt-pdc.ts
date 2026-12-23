@@ -30,7 +30,7 @@ Sigue exactamente esta estructura y orden:
    - Encabezado "Área de saberes y conocimiento: {Área}".
    - Tabla principal con exactamente seis columnas y estos encabezados: Objetivo de aprendizaje | Contenidos | Momentos del proceso de aprendizaje | Recursos | Periodos | Criterios de evaluación.
    - Exactamente cuatro filas semanales. En la primera fila, Objetivo de aprendizaje y Criterios de evaluación deben ocupar las cuatro filas con rowspan="4"; no vuelvas a incluir esas celdas en las filas 2–4.
-   - Cada celda de Contenidos empieza con "SEMANA 1:", "SEMANA 2:", "SEMANA 3:" o "SEMANA 4:", respectivamente, y contiene el contenido correspondiente.
+   - Cada celda de Contenidos empieza con la etiqueta en minúsculas y negrita correspondiente: <strong>semana 1:</strong>, <strong>semana 2:</strong>, <strong>semana 3:</strong> o <strong>semana 4:</strong>.
    - Cada fila incluye Práctica, Teoría, Producción y Valoración, en ese orden, con actividades concretas para esa semana.
    - Periodos muestra el valor de "periodosPorArea" en las cuatro semanas.
    - Criterios de evaluación contiene secciones SER, SABER y HACER mensuales, solo en la celda con rowspan.
