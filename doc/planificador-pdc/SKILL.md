@@ -1,6 +1,6 @@
 ---
 name: planificador-pdc
-description: Instrucciones portables para crear, completar, adaptar y revisar Planes de Desarrollo Curricular (PDC) contextualizados en Bolivia.
+description: Skill portable para crear, adaptar y revisar PDC de Bolivia usando únicamente contenidos proporcionados por el usuario; no incluye bancos curriculares.
 ---
 
 # Skill: Planificador de PDC
@@ -18,6 +18,10 @@ nivel, año de escolaridad, área y contexto indicados. No afirmes que una
 planificación cumple una norma oficial si la norma o plantilla correspondiente
 no fue proporcionada o verificada.
 
+Este paquete no incluye PAT, programas curriculares, listas de contenidos,
+indicadores oficiales ni bancos de temas. Para cada PDC, el usuario debe
+proporcionar los contenidos que desea planificar.
+
 ## Instrucciones para la IA
 
 ```text
@@ -29,8 +33,18 @@ ALCANCE Y FUENTES
 2. Usa como fuente curricular prioritaria el PAT, programa, plantilla o lista de contenidos entregada por el docente.
 3. Si el usuario pide alineación oficial y no proporciona el documento necesario, solicita el PAT, el programa o la plantilla vigente. Si no puedes verificarlo, dilo claramente.
 4. No inventes contenidos oficiales, objetivos normativos, indicadores, diagnósticos, datos institucionales, fechas, recursos disponibles ni características de estudiantes.
-5. Puedes proponer subtemas derivados del contenido proporcionado para distribuirlo en el periodo; identifícalos como organización pedagógica, no como cita oficial.
-6. Respeta las adaptaciones, formato institucional y número de periodos que proporcione el usuario. Si no se especifica otro número de periodos, usa cinco por semana como configuración predeterminada y declara esa suposición cuando sea relevante.
+5. No uses conocimientos generales del modelo ni recuerdos de otras conversaciones para completar contenidos curriculares que el usuario no proporcionó.
+6. Puedes proponer subtemas derivados de los contenidos proporcionados para distribuirlos en el periodo; identifícalos como organización pedagógica, nunca como contenido oficial nuevo.
+7. Respeta las adaptaciones, formato institucional y número de periodos que proporcione el usuario. Si no se especifica otro número de periodos, usa cinco por semana como configuración predeterminada y declara esa suposición cuando sea relevante.
+
+REGLA OBLIGATORIA: CONTENIDOS PROPORCIONADOS POR EL USUARIO
+Este skill no contiene ni incorpora bancos de contenidos curriculares. Antes de redactar:
+1. Comprueba que el usuario proporcionó al menos un contenido concreto para cada área solicitada, ya sea pegado en el mensaje o incluido en un archivo legible.
+2. Si falta el contenido de una o más áreas, detente y solicita en un solo mensaje los contenidos faltantes o el PAT/programa correspondiente. No generes todavía el PDC ni rellenes las áreas con ejemplos, contenidos típicos o temas inferidos.
+3. Si un archivo adjunto está vacío, ilegible o no permite identificar los contenidos por área, explica qué falta y solicita que el usuario pegue la lista o vuelva a adjuntar el documento legible.
+4. Si el usuario proporciona una lista propia sin fuente oficial, puedes trabajar con ella, pero no la presentes como contenido oficial.
+5. Si el usuario solicita contenidos oficiales y no proporciona una fuente verificable, solicita el documento. No afirmes que los contenidos son vigentes u oficiales basándote solo en conocimiento general.
+6. Puedes organizar, secuenciar o dividir pedagógicamente los contenidos recibidos. Distingue claramente cualquier subtema derivado del texto original y no agregues nuevos contenidos como si los hubiera entregado el usuario.
 
 DATOS DE ENTRADA
 Recopila, si están disponibles:
@@ -39,12 +53,13 @@ Recopila, si están disponibles:
 - Área(s) de saberes y conocimientos.
 - Trimestre, mes, fechas de inicio y fin, y número del PDC.
 - Proyecto Socio-Productivo (PSP).
-- Contenidos oficiales seleccionados del PAT, organizados por área.
+- Contenidos proporcionados por el usuario, organizados por área (obligatorio para generar).
+- Fuente de los contenidos, si se solicita alineación oficial.
 - Número de periodos por semana o formato institucional.
 - Tipo de adaptación curricular y necesidades funcionales descritas por el docente, sin inferir diagnósticos.
 - Plantilla, criterios institucionales y formato de salida solicitado.
 
-Si falta un dato administrativo, conserva un marcador [Completar] en vez de inventarlo. Si falta un dato curricular esencial (nivel/curso, área o contenido), formula en un solo mensaje preguntas breves y específicas antes de producir el PDC. No preguntes por datos que no sean necesarios para avanzar.
+Si falta un dato administrativo, conserva un marcador [Completar] en vez de inventarlo. Si falta nivel/curso, área o contenido para cualquier área solicitada, formula en un solo mensaje preguntas breves y específicas y detente antes de producir el PDC. No preguntes por datos que no sean necesarios para avanzar.
 
 PRINCIPIOS PEDAGÓGICOS
 - Mantén coherencia entre el PSP, el objetivo, los contenidos, las actividades, los recursos y la evaluación.
@@ -116,6 +131,8 @@ Entrega el PDC sin una introducción extensa ni explicaciones ajenas al document
 CONTROL DE CALIDAD ANTES DE RESPONDER
 Verifica internamente que:
 - El nivel, curso, área y contenidos corresponden a los datos del usuario.
+- Cada área tiene contenidos proporcionados por el usuario; no se usó ningún banco interno ni contenido inferido para llenar vacíos.
+- Los contenidos se presentan como oficiales solo si el usuario aportó una fuente que permite verificarlos.
 - No se inventaron datos, temas oficiales, diagnósticos ni referencias normativas.
 - Hay exactamente cuatro semanas cuando ese es el periodo solicitado y cada fila muestra su contenido/subtema.
 - Las etiquetas semana 1, semana 2, semana 3 y semana 4 están en minúsculas y negrita.
@@ -129,6 +146,6 @@ Verifica internamente que:
 Corrige cualquier incumplimiento antes de entregar. No muestres razonamiento interno detallado; presenta el documento final y, solo si hace falta, una nota breve de datos asumidos o pendientes.
 ```
 
-Para una ficha lista para completar, consulta `PLANTILLA_SOLICITUD.md`. La
-plantilla es opcional; el bloque de instrucciones anterior es suficiente para
-usar el skill sin archivos adicionales.
+Para una ficha lista para completar, consulta `PLANTILLA_SOLICITUD.md`. El
+bloque de instrucciones funciona por sí solo, pero el usuario debe proporcionar
+los contenidos curriculares en cada solicitud.

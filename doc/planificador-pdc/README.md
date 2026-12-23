@@ -3,6 +3,8 @@
 Este paquete contiene instrucciones y una ficha reutilizable para crear, adaptar
 o revisar Planes de Desarrollo Curricular (PDC) para Bolivia. No requiere
 Angular, Gemini, conexión a una aplicación específica ni dependencias externas.
+No incluye PAT, contenidos curriculares, programas oficiales ni bancos de temas:
+el usuario debe proporcionar los contenidos para cada planificación.
 
 ## Archivos
 
@@ -17,8 +19,10 @@ Angular, Gemini, conexión a una aplicación específica ni dependencias externa
    selecciona `SKILL.md` como archivo de instrucciones.
 2. Si no admite ese formato, copia el contenido de `SKILL.md` en sus
    instrucciones personalizadas o de sistema.
-3. Completa `PLANTILLA_SOLICITUD.md` y adjúntala junto con el PAT, programa o
-   plantilla institucional pertinente.
+3. Completa `PLANTILLA_SOLICITUD.md` y pega los contenidos por área o adjunta un
+   PAT, programa o plantilla legible que los contenga.
 
-La IA debe tratar los documentos proporcionados por el docente como fuente
-curricular prioritaria y señalar los datos que no pueda verificar.
+Si no proporcionas contenidos para un área, la IA debe detenerse y pedirlos; no
+debe completar el PDC con contenidos inventados, típicos o recordados por el
+modelo. La IA debe tratar los documentos proporcionados por el docente como
+fuente curricular prioritaria y señalar los datos que no pueda verificar.
