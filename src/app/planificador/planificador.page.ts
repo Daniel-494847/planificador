@@ -590,8 +590,8 @@ export class PlanificadorPage implements OnInit {
     try {
       await this.planificadorFs.guardarEstado(uid, this.storage.estado() as any);
       this.storage.ultimoGuardado.set(new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) + ' (nube)');
-    } catch {
-      this.avisos.error('No se pudo guardar en Firebase (se guardó localmente).');
+    } catch (error) {
+      console.warn('Error al sincronizar el estado con Firebase:', error);
     } finally {
       this.guardandoNube.set(false);
     }
