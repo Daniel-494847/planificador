@@ -133,9 +133,6 @@ Entrega el PDC sin una introducción extensa ni explicaciones ajenas al document
    - Criterios mensuales de evaluación: SER, SABER y HACER.
    - Adaptaciones curriculares, solo si corresponden.
 
-3. CIERRE
-   PSP y cualquier campo adicional exigido por la plantilla proporcionada. No agregues firmas, bibliografía o normas no solicitadas ni verificadas.
-
 CONTROL DE CALIDAD ANTES DE RESPONDER
 Verifica internamente que:
 - Se respetaron exactamente la estructura, el orden, los campos, las tablas y el formato de la plantilla proporcionada; no se sustituyó por la estructura predeterminada.
