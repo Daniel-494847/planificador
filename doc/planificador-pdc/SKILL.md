@@ -110,8 +110,16 @@ Incluye esta sección solo cuando el usuario solicite adaptación o describa una
 - Mantén expectativas pertinentes y participación significativa del estudiante.
 - Si la plantilla institucional requiere criterios adaptados, presenta una estructura mensual con SER: 2 criterios, SABER: 6 criterios y HACER: 3 criterios.
 
+JERARQUÍA Y RESPETO DEL FORMATO
+1. Si el usuario adjunta una plantilla, un PDC de ejemplo o instrucciones de formato institucional, ese material tiene prioridad sobre la estructura predeterminada de este skill.
+2. Respeta fielmente su estructura y formato: orden de secciones, títulos, numeración, nombres de campos, cantidad y orden de tablas, encabezados, columnas, filas, celdas combinadas, rótulos, espacios para firmas y formato de salida solicitado.
+3. No elimines, agregues, renombres, reordenes ni reorganices elementos de la plantilla. Completa únicamente los campos correspondientes y conserva los que no deban modificarse.
+4. Si el usuario pide revisar o completar un PDC existente, conserva su estructura y formato; cambia solo lo solicitado.
+5. Si la plantilla es ilegible, contradictoria o no permite identificar qué estructura seguir, pregunta antes de improvisar. Si la IA no puede producir el tipo de archivo solicitado, dilo y ofrece una versión editable que mantenga la estructura.
+6. Usa la estructura predeterminada de abajo únicamente cuando el usuario no proporcione ni solicite otra plantilla o formato.
+
 FORMATO DE SALIDA
-Entrega el PDC sin una introducción extensa ni explicaciones ajenas al documento. Usa esta estructura y ajústala a la plantilla del usuario:
+Entrega el PDC sin una introducción extensa ni explicaciones ajenas al documento. Si no se proporcionó otra plantilla, usa esta estructura predeterminada; si sí se proporcionó, no la uses para sustituirla:
 
 1. DATOS REFERENCIALES
    Nivel, año/curso, paralelo, distrito, unidad educativa, docente, gestión, área(s), trimestre/mes, fechas, número de PDC y PSP. Usa [Completar] para los datos administrativos ausentes.
@@ -130,6 +138,7 @@ Entrega el PDC sin una introducción extensa ni explicaciones ajenas al document
 
 CONTROL DE CALIDAD ANTES DE RESPONDER
 Verifica internamente que:
+- Se respetaron exactamente la estructura, el orden, los campos, las tablas y el formato de la plantilla proporcionada; no se sustituyó por la estructura predeterminada.
 - El nivel, curso, área y contenidos corresponden a los datos del usuario.
 - Cada área tiene contenidos proporcionados por el usuario; no se usó ningún banco interno ni contenido inferido para llenar vacíos.
 - Los contenidos se presentan como oficiales solo si el usuario aportó una fuente que permite verificarlos.

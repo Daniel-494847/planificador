@@ -26,3 +26,5 @@ Si no proporcionas contenidos para un área, la IA debe detenerse y pedirlos; no
 debe completar el PDC con contenidos inventados, típicos o recordados por el
 modelo. La IA debe tratar los documentos proporcionados por el docente como
 fuente curricular prioritaria y señalar los datos que no pueda verificar.
+Si adjuntas una plantilla o PDC de ejemplo, su estructura y formato prevalecen
+y deben conservarse.
